@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each entry names the requirement IDs it implements. Milestone gate results are recorded verbatim under the milestone that produced them.
+
+## [Unreleased]
+
+### Added
+
+- M0 foundations: `.gitignore`, `.gitattributes`, `.env.example`, CLAUDE.md, six subagents in `.claude/agents`, the `insureflow` skill, slash commands (`/validate`, `/new-service`, `/review-security`, `/implement-milestone`).
+- `scripts/validate.py` validation harness and its self-tests in `scripts/tests` (12 tests).
+- README.md, DEVELOPMENT.md, TESTING.md and this CHANGELOG.
+- Minimal CI (`.github/workflows/ci.yml`): gitleaks over the full history, plus the validation harness against a Postgres 16 service container.
+- `libs/insureflow-common` and `services/identity-service` (FR-ID-*), pulled forward from M1. The rest of M1 (gateway, `database/init`, docker compose, `scripts/gen_keys.py`, migration round-trip check) is not done yet.
+
+### Changed
+
+- Applied `ruff --fix` and `ruff format` across `scripts`, `services` and `libs` (import order, formatting only; no behavior change).
+
+## Gate results
+
+### M0: Foundations (run 2026-12-01, local Windows host)
+
+```
+$ python scripts/validate.py
+InsureFlow validation harness: 1 service(s) discovered, 11 check(s) selected
+
+  PASS  docs                           0.00s  10 required documents present
+  PASS  claude-config                  0.00s  6 agents, 1 skill(s), 4 commands
+  PASS  secrets                        0.36s  built-in scanner: 79 files clean; gitleaks not installed locally (runs in CI)
+  PASS  lint                           0.61s  ruff check + format clean on scripts, services, libs
+  PASS  harness-selftest               1.92s  12 passed in 0.08s
+  SKIP  compose                        0.00s  docker-compose.yml not created yet (M1)
+  SKIP  frontend                       0.00s  frontend not scaffolded yet (M7)
+  SKIP  k8s                            0.00s  k8s manifests not created yet (M9)
+  PASS  identity-service:structure     0.00s  standard layout present
+  PASS  identity-service:tests        25.15s  40 passed in 20.24s
+  SKIP  identity-service:migrations    0.00s  migration round-trip check not implemented until M1
+
+Summary: 7 passed, 0 failed, 4 skipped
+```
+
+- The gate expected "0 services"; it reports 1 because identity-service was built ahead of M1.
+- **Not yet verified:** "CI is green on the first push". The repository has no commits and no remote yet, so CI has never run.

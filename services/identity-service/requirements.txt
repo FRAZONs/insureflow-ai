@@ -1,0 +1,3 @@
+# Runtime dependencies (the shared lib pulls in Flask, SQLAlchemy, PyJWT, etc.)
+argon2-cffi>=23.1,<26
+gunicorn>=23.0,<24

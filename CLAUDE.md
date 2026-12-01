@@ -1,0 +1,44 @@
+# CLAUDE.md: InsureFlow AI
+
+This file is loaded automatically at the start of every Claude Code session in this repo.
+
+## Binding reference
+
+@skill.md
+
+`skill.md` (imported above) is the binding implementation reference. REQUIREMENTS.md defines *what* to build. ARCHITECTURE.md explains *why* it is built this way. Read the relevant ARCHITECTURE.md section before touching a service.
+
+## Ground rules
+
+1. **No silent architecture changes.** Do not change a technology, service boundary, DB ownership rule, API contract, event schema or env var name without: proposing it (reason, alternatives, impact), getting user approval, and recording an ADR in ARCHITECTURE.md §2.
+2. **Six domain services stay six separate Flask apps.** Never merge them, share a DB between them, or let one read another's database.
+3. **Never claim success that was not observed.** "Done" means `python scripts/validate.py` (or the relevant subset) was run in this session and its real output is quoted. When a step could not run (missing tool, token or Docker), say **skipped** and give the reason. Never say "passed" for a skipped step.
+4. **Never commit secrets.** Only `.env.example` holds placeholders. Use `change-me` values in examples.
+5. **Work one milestone at a time** (docs/MILESTONES.md). Finish its verification gate before starting the next one.
+6. **Keep the docs in sync.** When behavior changes, update the service README, OpenAPI snapshot, CHANGELOG.md `[Unreleased]` and, if relevant, ARCHITECTURE.md and skill.md in the same change set.
+7. **Git:** commit only when the user asks. Use Conventional Commits that reference requirement IDs, for example `feat(claims): enforce transitions (FR-CLM-03)`.
+
+## Current state
+
+- Milestone: **M0 (Foundations)**, see docs/MILESTONES.md. Local gate run recorded in CHANGELOG.md (7 passed, 0 failed, 4 skipped); the "CI green on first push" criterion is still open (no commits or remote yet). identity-service and the shared lib were built ahead of M1.
+- Approved: REQUIREMENTS.md, ARCHITECTURE.md, skill.md v0.1.0 (2026-12-01)
+- Resolved defaults: `AGENT` = human agent. ai-agent is a 7th, non-domain component with `agent_db`. `start_policy_application` tool added. LLM providers are Anthropic (default) and Azure OpenAI behind an adapter, plus demo mode. Snyk and Azure steps are reported as *skipped* until credentials exist.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Full validation harness | `python scripts/validate.py` |
+| One service | `python scripts/validate.py --service identity-service` |
+| List checks without running | `python scripts/validate.py --list` |
+| Tooling setup | `python -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt` |
+
+Slash commands: `/validate`, `/new-service <name>`, `/review-security [path]`, `/implement-milestone <Mx>`.
+
+## Multi-agent orchestration
+
+The specialized subagents live in `.claude/agents/`, and the directory ownership table is in skill.md §15. The orchestrator (the main session) assigns work **sequentially per path**: the next agent starts on a path only after the previous one has finished with it. Agents may run in parallel only on disjoint directories. The workflow for a milestone is in `.claude/commands/implement-milestone.md`.
+
+## Environment notes
+
+Windows Server host. Use the Bash tool (Git Bash) or PowerShell. Minikube, `make` and `gh` are not installed, which is why the harness is a Python script.

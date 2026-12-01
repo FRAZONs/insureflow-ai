@@ -1,0 +1,41 @@
+# Local stack: PostgreSQL + identity-service. Other services are added as their milestones land.
+# Setup:  python scripts/gen_keys.py   (creates .env)
+# Run:    docker compose up -d --build   ->  http://localhost:5001/docs
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run python scripts/gen_keys.py}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?run python scripts/gen_keys.py}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: services/identity-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://identity_svc:${IDENTITY_DB_PASSWORD}@postgres:5432/identity_db
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?run python scripts/gen_keys.py}
+      JWT_ISSUER: ${JWT_ISSUER:-insureflow-identity}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-insureflow-api}
+      COOKIE_SECURE: "false"   # plain HTTP on localhost only
+    # Apply migrations, then serve.
+    command: ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+    ports:
+      - "5001:5001"
+
+volumes:
+  pgdata:

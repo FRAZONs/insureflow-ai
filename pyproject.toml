@@ -1,0 +1,22 @@
+# Repository-wide tooling configuration (services inherit these ruff settings).
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["frontend", "**/migrations/script.py.mako", "**/node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "C4", "SIM", "RUF"]
+ignore = [
+  "S101",   # assert is fine in tests
+  "B008",   # function calls in defaults (marshmallow/flask patterns)
+  "RUF012", # mutable class attrs (marshmallow schemas)
+  "S105", "S106", # 'password'-named test constants are not secrets
+  "E501",   # formatter owns line length
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "B", "SIM"]
+"**/migrations/**" = ["E", "W", "I", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "insureflow_common", "harness", "tools", "providers"]
