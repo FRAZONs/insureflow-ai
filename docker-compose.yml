@@ -1,13 +1,51 @@
-# Local stack: PostgreSQL + identity-service. Other services are added as their milestones land.
-# Setup:  python scripts/gen_keys.py   (creates .env)
-# Run:    docker compose up -d --build   ->  http://localhost:5001/docs
+# InsureFlow AI local stack.
+# Setup once:  python scripts/gen_keys.py          (creates/updates .env)
+# Run:         docker compose up -d --build         ->  http://localhost:8080
+# Admin login: BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD from .env
+
+x-service-env: &service-env
+  APP_ENV: development
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  JWT_ISSUER: ${JWT_ISSUER:-insureflow-identity}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-insureflow-api}
+  JWKS_URL: http://identity-service:5001/api/auth/.well-known/jwks.json
+  IDENTITY_SERVICE_URL: http://identity-service:5001
+  CUSTOMER_SERVICE_URL: http://customer-service:5002
+  POLICY_SERVICE_URL: http://policy-service:5003
+  QUOTE_SERVICE_URL: http://quote-service:5004
+  CLAIMS_SERVICE_URL: http://claims-service:5005
+  BILLING_SERVICE_URL: http://billing-service:5006
+  HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-2}
+  HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-5}
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-insureflow}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+  STORAGE_BACKEND: local
+  STORAGE_LOCAL_ROOT: /data/uploads
+
+x-api: &api
+  restart: unless-stopped
+  depends_on: &api-deps
+    postgres:
+      condition: service_healthy
+    identity-service:
+      condition: service_healthy
+
+# Run migrations, then serve. $$ escapes compose interpolation.
+x-serve: &serve ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:$${PORT} --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run python scripts/gen_keys.py}
-      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?run python scripts/gen_keys.py}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD}
+      POLICY_DB_PASSWORD: ${POLICY_DB_PASSWORD}
+      QUOTE_DB_PASSWORD: ${QUOTE_DB_PASSWORD}
+      CLAIMS_DB_PASSWORD: ${CLAIMS_DB_PASSWORD}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/init:/docker-entrypoint-initdb.d:ro
@@ -17,25 +55,149 @@ services:
       timeout: 5s
       retries: 20
 
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-insureflow}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run python scripts/gen_keys.py}
+    ports:
+      - "127.0.0.1:15672:15672"   # management UI, localhost only
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
   identity-service:
-    build:
-      context: .
-      dockerfile: services/identity-service/Dockerfile
+    image: insureflow/identity-service:dev
+    build: { context: ., dockerfile: services/identity-service/Dockerfile }
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      APP_ENV: development
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      <<: *service-env
+      PORT: "5001"
       DATABASE_URL: postgresql+psycopg://identity_svc:${IDENTITY_DB_PASSWORD}@postgres:5432/identity_db
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?run python scripts/gen_keys.py}
-      JWT_ISSUER: ${JWT_ISSUER:-insureflow-identity}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-insureflow-api}
+      JWKS_URL: ""
       COOKIE_SECURE: "false"   # plain HTTP on localhost only
-    # Apply migrations, then serve.
-    command: ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+      SERVICE_CLIENTS: customer-service=${CUSTOMER_SERVICE_CLIENT_SECRET},policy-service=${POLICY_SERVICE_CLIENT_SECRET},quote-service=${QUOTE_SERVICE_CLIENT_SECRET},claims-service=${CLAIMS_SERVICE_CLIENT_SECRET},billing-service=${BILLING_SERVICE_CLIENT_SECRET}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
+    command: ["sh", "-c", "flask db upgrade --directory migrations && flask create-admin && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+
+  customer-service:
+    <<: *api
+    image: insureflow/customer-service:dev
+    build: { context: ., dockerfile: services/customer-service/Dockerfile }
+    environment:
+      <<: *service-env
+      PORT: "5002"
+      DATABASE_URL: postgresql+psycopg://customer_svc:${CUSTOMER_DB_PASSWORD}@postgres:5432/customer_db
+      SERVICE_CLIENT_ID: customer-service
+      SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET}
+    volumes:
+      - customer-uploads:/data/uploads
+    command: *serve
+
+  policy-service:
+    <<: *api
+    image: insureflow/policy-service:dev
+    build: { context: ., dockerfile: services/policy-service/Dockerfile }
+    environment: &policy-env
+      <<: *service-env
+      PORT: "5003"
+      DATABASE_URL: postgresql+psycopg://policy_svc:${POLICY_DB_PASSWORD}@postgres:5432/policy_db
+      SERVICE_CLIENT_ID: policy-service
+      SERVICE_CLIENT_SECRET: ${POLICY_SERVICE_CLIENT_SECRET}
+    command: *serve
+
+  policy-worker:
+    image: insureflow/policy-service:dev
+    build: { context: ., dockerfile: services/policy-service/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      policy-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *policy-env
+    command: ["flask", "worker"]
+    healthcheck: { disable: true }
+
+  quote-service:
+    <<: *api
+    image: insureflow/quote-service:dev
+    build: { context: ., dockerfile: services/quote-service/Dockerfile }
+    environment:
+      <<: *service-env
+      PORT: "5004"
+      DATABASE_URL: postgresql+psycopg://quote_svc:${QUOTE_DB_PASSWORD}@postgres:5432/quote_db
+      SERVICE_CLIENT_ID: quote-service
+      SERVICE_CLIENT_SECRET: ${QUOTE_SERVICE_CLIENT_SECRET}
+    command: *serve
+
+  claims-service:
+    <<: *api
+    image: insureflow/claims-service:dev
+    build: { context: ., dockerfile: services/claims-service/Dockerfile }
+    environment: &claims-env
+      <<: *service-env
+      PORT: "5005"
+      DATABASE_URL: postgresql+psycopg://claims_svc:${CLAIMS_DB_PASSWORD}@postgres:5432/claims_db
+      SERVICE_CLIENT_ID: claims-service
+      SERVICE_CLIENT_SECRET: ${CLAIMS_SERVICE_CLIENT_SECRET}
+    volumes:
+      - claims-uploads:/data/uploads
+    command: *serve
+
+  claims-worker:
+    image: insureflow/claims-service:dev
+    build: { context: ., dockerfile: services/claims-service/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      claims-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *claims-env
+    command: ["flask", "worker"]
+    healthcheck: { disable: true }
+
+  billing-service:
+    <<: *api
+    image: insureflow/billing-service:dev
+    build: { context: ., dockerfile: services/billing-service/Dockerfile }
+    environment: &billing-env
+      <<: *service-env
+      PORT: "5006"
+      DATABASE_URL: postgresql+psycopg://billing_svc:${BILLING_DB_PASSWORD}@postgres:5432/billing_db
+      SERVICE_CLIENT_ID: billing-service
+      SERVICE_CLIENT_SECRET: ${BILLING_SERVICE_CLIENT_SECRET}
+    command: *serve
+
+  billing-worker:
+    image: insureflow/billing-service:dev
+    build: { context: ., dockerfile: services/billing-service/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      billing-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *billing-env
+    command: ["flask", "worker"]
+    healthcheck: { disable: true }
+
+  api-gateway:
+    image: insureflow/api-gateway:dev
+    build: { context: ., dockerfile: api-gateway/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      - identity-service
     ports:
-      - "5001:5001"
+      - "8080:80"
 
 volumes:
   pgdata:
+  rabbitdata:
+  customer-uploads:
+  claims-uploads:
