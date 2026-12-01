@@ -1,0 +1,59 @@
+{
+  "rule_version": 1,
+  "note": "Locks rule set v1. Changing any expected premium requires a new rule version (FR-QUO-03/07).",
+  "cases": [
+    {
+      "name": "health_5l_age30_nonsmoker_1y",
+      "line": "HEALTH", "sum_insured": 50000000, "term_years": 1,
+      "risk": {"age": 30, "smoker": false},
+      "premium": 750000,
+      "effects": ["=7500.00 INR", "x1.00", "x1.00", "x1.00", "=7500.00 INR"]
+    },
+    {
+      "name": "health_5l_age40_smoker_3y",
+      "line": "HEALTH", "sum_insured": 50000000, "term_years": 3,
+      "risk": {"age": 40, "smoker": true},
+      "premium": 3400300,
+      "effects": ["=22500.00 INR", "x1.25", "x1.30", "x0.93", "=34003.00 INR"]
+    },
+    {
+      "name": "health_odd_si_age40_2y_rounds_down",
+      "line": "HEALTH", "sum_insured": 12345600, "term_years": 2,
+      "risk": {"age": 40, "smoker": false},
+      "premium": 444400
+    },
+    {
+      "name": "life_1cr_age52_smoker_20y",
+      "line": "LIFE", "sum_insured": 1000000000, "term_years": 20,
+      "risk": {"age": 52, "smoker": true},
+      "premium": 61200000,
+      "effects": ["=300000.00 INR", "x1.60", "x1.50", "x0.85", "=612000.00 INR"]
+    },
+    {
+      "name": "motor_6l_vehicle4y",
+      "line": "MOTOR", "sum_insured": 60000000, "term_years": 1,
+      "risk": {"age": 35, "vehicle_age_years": 4},
+      "premium": 1320000,
+      "effects": ["=12000.00 INR", "x1.00", "x1.10", "=13200.00 INR"]
+    },
+    {
+      "name": "travel_5l_10days_europe",
+      "line": "TRAVEL", "sum_insured": 50000000, "term_years": 1,
+      "risk": {"age": 28, "trip_days": 10, "destination_region": "EUROPE"},
+      "premium": 157500,
+      "effects": ["=1500.00 INR", "x1.00", "x1.00", "x0.75", "x1.40", "=1575.00 INR"]
+    },
+    {
+      "name": "travel_odd_si_age67_45days_worldwide",
+      "line": "TRAVEL", "sum_insured": 33333300, "term_years": 1,
+      "risk": {"age": 67, "trip_days": 45, "destination_region": "WORLDWIDE"},
+      "premium": 1008000
+    },
+    {
+      "name": "travel_half_rupee_rounds_half_up",
+      "line": "TRAVEL", "sum_insured": 50000, "term_years": 1,
+      "risk": {"age": 30},
+      "premium": 200
+    }
+  ]
+}

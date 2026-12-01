@@ -1,0 +1,2 @@
+# Runtime dependencies (the shared lib pulls in Flask, SQLAlchemy, PyJWT, requests, etc.)
+gunicorn>=23.0,<24

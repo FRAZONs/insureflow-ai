@@ -12,9 +12,22 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Minimal CI (`.github/workflows/ci.yml`): gitleaks over the full history, plus the validation harness against a Postgres 16 service container.
 - `libs/insureflow-common` and `services/identity-service` (FR-ID-*), pulled forward from M1. The rest of M1 (gateway, `database/init`, docker compose, `scripts/gen_keys.py`, migration round-trip check) is not done yet.
 
+- customer-service (FR-CUS-*): profiles, KYC document upload and admin decisions, agent assignment, internal summary endpoint. 88 tests.
+- policy-service (FR-POL-*): seeded product catalogue (4 lines), policy state machine, apply from an accepted quote with KYC check, activation on `payment.succeeded`. 131 tests.
+- quote-service (FR-QUO-*): deterministic versioned pricing, underwriting decision, degraded and cached peer paths, compare, accept/withdraw. 116 tests.
+- claims-service (FR-CLM-*): eligibility, claim state machine with append-only history, documents, `claim.approved` outbox event, settlement on `payout.succeeded`. 116 tests.
+- billing-service (FR-BIL-*): simulated gateway, idempotent payments, invoices, refunds, claim payouts, GST. 66 tests.
+- React frontend: client area (dashboard, products, quotes, policies, pay, claims, payments, profile and KYC) and admin area (dashboard, KYC review, applications, claims, payments, users). Dark premium design system with page transitions, particle backdrop and animated counters; fonts bundled locally.
+- Full stack in `docker-compose.yml` (12 containers) and `scripts/smoke.py` end-to-end test.
+
 ### Changed
 
 - Applied `ruff --fix` and `ruff format` across `scripts`, `services` and `libs` (import order, formatting only; no behavior change).
+
+### Full-stack check (2026-12-01)
+
+`python scripts/smoke.py` through the gateway: register, profile, KYC, quote, accept, apply, pay (idempotent replay), policy ACTIVE, claim, approve, SETTLED, admin stats. Result: `SMOKE PASSED`.
+`python scripts/validate.py`: 19 passed, 0 failed, 7 skipped (k8s manifests and migration round-trip not implemented yet).
 
 ## Gate results
 

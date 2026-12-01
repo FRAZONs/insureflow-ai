@@ -179,7 +179,7 @@ def run(base: str) -> None:
         201,
         json={
             "policy_id": policy["id"],
-            "claim_type": "HOSPITALISATION",
+            "claim_type": "HOSPITALIZATION",
             "incident_date": date.today().isoformat(),
             "description": "Smoke test: two nights in hospital.",
             "claimed_amount": {"amount": 2_500_000, "currency": "INR"},
