@@ -1,34 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AnimatePresence, animate, motion, useReducedMotion, type Variants } from 'framer-motion';
+import { animate, motion, useReducedMotion, type Variants } from 'framer-motion';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { formatMoney, formatNumber } from '../../lib/money';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
-/** Renders the matched child route and cross-fades between routes (blur + rise). */
+/** Renders the matched child route and fades each route in with a short rise. */
 export function AnimatedOutlet() {
   const location = useLocation();
   const outlet = useOutlet();
   const reduce = useReducedMotion();
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={location.pathname}
-        initial={reduce ? false : { opacity: 0, y: 16, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-        exit={reduce ? undefined : { opacity: 0, y: -8, filter: 'blur(4px)' }}
-        transition={{ duration: 0.32, ease: EASE }}
-      >
-        {outlet}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={location.pathname}
+      initial={reduce ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: EASE }}
+    >
+      {outlet}
+    </motion.div>
   );
 }
 
-const listVariants: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } } };
+const listVariants: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } } };
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 18 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } },
 };
 
 /** Container whose <StaggerItem> children fade up one after another. */

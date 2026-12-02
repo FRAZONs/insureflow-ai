@@ -20,7 +20,7 @@ This file is loaded automatically at the start of every Claude Code session in t
 
 ## Current state
 
-- Milestone: **M0 (Foundations)**, see docs/MILESTONES.md. Local gate run recorded in CHANGELOG.md (7 passed, 0 failed, 4 skipped); the "CI green on first push" criterion is still open (no commits or remote yet). All six services, the gateway, the frontend and the compose stack were built ahead of schedule and pass the end-to-end smoke test. Not built: ai-agent (M8), Kubernetes (M9), full CI/CD (M10), production readiness (M11).
+- Milestone: **M0 (Foundations)**, see docs/MILESTONES.md. Local gate run recorded in CHANGELOG.md (7 passed, 0 failed, 4 skipped); the "CI green on first push" criterion is still open (no commits or remote yet). All six services, the gateway, the frontend and the compose stack were built ahead of schedule and pass the end-to-end smoke test. The AI assistant (ai-agent, M8) is built and works in demo mode. Not built: Kubernetes (M9), full CI/CD (M10), production readiness (M11).
 - Approved: REQUIREMENTS.md, ARCHITECTURE.md, skill.md v0.1.0 (2026-12-01)
 - Resolved defaults: `AGENT` = human agent. ai-agent is a 7th, non-domain component with `agent_db`. `start_policy_application` tool added. LLM providers are Anthropic (default) and Azure OpenAI behind an adapter, plus demo mode. Snyk and Azure steps are reported as *skipped* until credentials exist.
 
@@ -37,7 +37,7 @@ Slash commands: `/validate`, `/new-service <name>`, `/review-security [path]`, `
 
 ## Multi-agent orchestration
 
-The specialized subagents live in `.claude/agents/`, and the directory ownership table is in skill.md §15. The orchestrator (the main session) assigns work **sequentially per path**: the next agent starts on a path only after the previous one has finished with it. Agents may run in parallel only on disjoint directories. The workflow for a milestone is in `.claude/commands/implement-milestone.md`.
+The specialized subagents live in `.claude/agents/`. VS Code Copilot workspace profiles for the same roles, plus a milestone orchestrator, live in `.github/agents/`; select `insureflow-orchestrator` to coordinate a milestone there. The directory ownership table is in skill.md §15. The orchestrator assigns work **sequentially per path**: the next agent starts on a path only after the previous one has finished with it. Agents may run in parallel only on disjoint directories. The Claude Code workflow for a milestone is in `.claude/commands/implement-milestone.md`.
 
 ## Environment notes
 

@@ -111,6 +111,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Skip the refresh-on-401 logic (used by the auth endpoints themselves). */
   skipAuthRetry?: boolean;
+  /** Lets the caller cancel the request (used by the streaming chat). */
+  signal?: AbortSignal;
 }
 
 async function send(path: string, opts: RequestOptions, token: string | null): Promise<Response> {
@@ -124,8 +126,9 @@ async function send(path: string, opts: RequestOptions, token: string | null): P
   }
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    return await fetch(path, { method: opts.method ?? 'GET', headers, body, credentials: 'include' });
-  } catch {
+    return await fetch(path, { method: opts.method ?? 'GET', headers, body, credentials: 'include', signal: opts.signal });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e; // a deliberate cancel is not a network error
     throw new ApiError(0, 'NETWORK_ERROR', GENERIC_MESSAGES[0]);
   }
 }

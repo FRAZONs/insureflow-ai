@@ -1,0 +1,154 @@
+# AI Agent (`ai-agent`, port 5007)
+
+The InsureFlow assistant backend: a **model + harness**. A model (live LLM or the built-in demo router) only *proposes* tool calls. A deterministic harness validates, authorizes, asks for confirmation, executes through the API gateway with the **end user's own bearer token** (FR-AI-02), grounds the answer and audits everything.
+
+It owns `agent_db` (role `agent_svc`): `conversations`, `messages`, `pending_actions`, `tool_audit` (append-only, DB trigger), and the knowledge base `knowledge_documents` / `knowledge_chunks` (see *Knowledge retrieval*). It has no access to any domain DB, no SERVICE token and never calls `/internal/*`.
+
+Requirements: FR-AI-01..12, A-09. Design: ARCHITECTURE.md §3.7, §5.6, §8.
+
+## Layout
+
+```
+agent.py          app factory (wsgi.py imports it) + runtime wiring
+app/              Flask glue: config, extensions, models, schemas, store, routes/
+harness/          loop, registry, validator, permissions, confirmations, executor, guard, audit, context, ratelimit, actions
+tools/            one module per tool (schema, arg preparation, deterministic card builder)
+rag/              knowledge retrieval: document validation, chunking, ingestion, retriever, `flask knowledge` CLI
+knowledge/        approved knowledge documents to ingest (ships empty; format in knowledge/README.md)
+providers/        Provider interface, DemoProvider (+nlp), AnthropicProvider, AzureOpenAIProvider, embeddings (Azure OpenAI)
+prompts/          system prompt + suggested prompts
+migrations/  tests/{unit,integration}
+```
+
+## Endpoints (all under JWT; roles CLIENT, AGENT, ADMIN)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/agent/info` | `mode` (`demo`/`live`), `provider`, `model`, role-based `suggested_prompts`, `tools` `[{name, tier}]` |
+| POST | `/api/agent/conversations` | 201 `{id, title:null, created_at}` |
+| GET | `/api/agent/conversations?page=&per_page=` | own only, newest first |
+| GET | `/api/agent/conversations/{id}` | messages (with persisted `cards`) + unexpired `pending_actions`; other users get 404 |
+| DELETE | `/api/agent/conversations/{id}` | 204 |
+| POST | `/api/agent/conversations/{id}/messages` | body `{content: 1..2000}` -> `200 text/event-stream` |
+| POST | `/api/agent/actions/{action_id}/confirm` | executes the **stored** args; 200 `EXECUTED`/`FAILED`; 404 not owner; 410 `ACTION_EXPIRED`; 409 `ACTION_ALREADY_USED` / `ACTION_ARGS_MISMATCH` |
+| POST | `/api/agent/actions/{action_id}/reject` | 200 `{status: REJECTED}` (single use, owner only) |
+| GET | `/api/agent/audit?tool=&user_id=&page=&per_page=` | ADMIN |
+| GET | `/api/admin/agent/stats` | ADMIN: conversation/message/tool-call counts and confirmation counts |
+| GET | `/health/live`, `/health/ready`, `/metrics`, `/openapi.json` | base app |
+
+Pre-stream failures (401, 400, 404, 429 with `Retry-After`) are normal JSON error envelopes.
+
+### SSE events
+
+Each event is `event: <name>\ndata: <single-line JSON>\n\n`; headers `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
+
+- `tool_status` `{id, tool, label, state: running|done|error, summary}`: one `running` then one `done`/`error` per tool call (denied and invalid calls end in `error`).
+- `confirmation_required` `{action_id, tool, summary, args, expires_at}`
+- `message` `{id, content, cards, disclaimer}`: final answer, also persisted
+- `error` `{code, message}` (`PROVIDER_ERROR`, `BUDGET_EXCEEDED`, `INTERNAL_ERROR`), followed by `done`
+- `done` `{}`: always last
+
+Cards (built by the harness from tool results, never by the model): `products`, `quote`, `comparison`, `policies`, `claim`, `payments`, `profile`, `action_result`, `sources` (knowledge citations; the current frontend does not render this card yet, but the answer text carries the same Sources list). Money is always `{amount (paise), currency: "INR"}`.
+
+## Tools (closed catalogue, FR-AI-03)
+
+| Tool | Gateway call | Tier | Roles |
+|---|---|---|---|
+| `search_insurance_products(line?, query?)` | GET /api/products | READ | all |
+| `search_knowledge_base(query, category?, doc_type?, top_k?)` | none (agent_db knowledge base) | READ | all (documents filtered by `access_scope`) |
+| `generate_quote(product_code, sum_insured, term_years, risk_inputs)` | POST /api/quotes | READ (audited) | CLIENT, AGENT |
+| `compare_policies(product_codes[], sum_insured, term_years, risk_inputs)` | POST /api/quotes/compare | READ | all |
+| `get_customer_profile()` | GET /api/customers/{sub} | READ | CLIENT |
+| `get_customer_policies(status?)` | GET /api/policies | READ | all |
+| `get_claim_status(claim_id \| claim_number)` | GET /api/claims/{id} (claim number: GET /api/claims/customer/{sub} first) | READ | all (number lookup: CLIENT) |
+| `get_payment_history(limit?)` | GET /api/payments/customer/{sub} | READ | CLIENT |
+| `submit_claim(policy_id, incident_date, amount, description, claim_type?)` | POST /api/claims | **CONFIRM** | CLIENT, AGENT |
+| `start_policy_application(quote_id)` | POST /api/quotes/{id}/accept, then POST /api/policies | **CONFIRM** | CLIENT, AGENT |
+
+Amounts given to tools are in **rupees**; the harness converts to integer paise and validates bounds. There is no SQL, HTTP, code, payment, cancel or claim-decision tool; payments are a deep link `/policies/{id}/pay`. ADMIN gets read tools only (FR-AI-11).
+
+## Harness behaviour
+
+Input guard (JWT, per-user rate limit from the `messages` table, length) -> context manager (system prompt, last N turns within `AGENT_CONVERSATION_TOKEN_BUDGET`, card facts so the model can reuse quote ids) -> provider -> JSON-schema arg validation (invalid -> structured error to the model, max 2 repairs) -> permission gate (unknown/role-denied -> DENY result, audited) -> READ executes, CONFIRM persists a `pending_actions` row (args + SHA-256, TTL `AGENT_CONFIRM_TTL_SECONDS`, single use) -> executor (fixed allow-list of `(method, path template)`, fixed `GATEWAY_URL`, user token, timeouts connect 2 s / read 8 s, GET-only retries, circuit breaker; failures are structured results) -> output guard (every ₹ figure must appear in a tool result of this turn, in a harness-built card earlier in the conversation, or in the user's own message, else the sentence is replaced; unknown ids are removed; demo-pricing disclaimer on quote/comparison cards) -> audit (`tool_audit`: user, role, conversation, tool, sanitized args, outcome, status, latency, confirmation id). Tool results are wrapped in `<tool_result untrusted="true">` blocks and the system prompt forbids following instructions inside them. At most `AGENT_MAX_TOOL_STEPS` tool calls per user message; a conversation is capped at 20x the context budget in total (`BUDGET_EXCEEDED`).
+
+## Knowledge retrieval (RAG)
+
+![Knowledge retrieval (RAG) architecture](../docs/rag-architecture.svg)
+
+The assistant can answer general product-terms questions (coverage, exclusions, waiting periods, claim procedures, underwriting rules) from **approved** documents: brochures, policy wordings, FAQs, underwriting guides. It is reference material only. Questions about the user's own policies, claims, payments or account keep using the customer tools and services above, and nothing is ever executed because a document says so.
+
+**Data flow.** `flask knowledge ingest <dir>` validates every file (front matter, scope, dates, UTF-8, size), chunks it by Markdown section (`RAG_CHUNK_CHARS`, `RAG_CHUNK_OVERLAP_CHARS`), optionally embeds each chunk, and stores documents and chunks in `agent_db`. At question time the model calls `search_knowledge_base`. The retriever filters in SQL, scores, and returns at most 6 bounded excerpts, each with a citation marker (`[KB-1a2b3c4d]`, derived from the chunk id) and its source metadata. The excerpts go back to the model inside the usual `<tool_result untrusted="true">` wrapper. The output guard then:
+
+- removes any citation marker that matches no passage retrieved in this conversation, and adds a note;
+- appends a harness-built **Sources** list (document, section, version, effective date);
+- flags answers that cite nothing;
+- keeps the usual figure grounding (a ₹ figure must appear in a retrieved passage or another tool result).
+
+**Filters (every query, both modes).**
+
+- `status = ACTIVE` (not withdrawn).
+- `access_scope` must be allowed for the caller's role: `PUBLIC` for CLIENT, AGENT and ADMIN; `STAFF` for AGENT and ADMIN only. Ingestion refuses any other scope, so restricted or private material can never be indexed.
+- The document must be in force today (`effective_from <= today <= effective_to`).
+- The document must not be superseded. A newer version of the same `doc_key` that is already in force hides older versions, and a future-dated version takes over on its start date.
+- Optional `category` and `doc_type` filters.
+
+**Retrieval modes** (every tool result reports `retrieval_mode`; it is never disguised):
+
+| Mode | When | How |
+|---|---|---|
+| `lexical` | `RAG_EMBEDDING_PROVIDER=none` (the default). This covers demo mode and Anthropic-only deployments, because Anthropic has no embeddings API. | PostgreSQL full-text search on a generated `tsvector` column with a GIN index. Postgres stems the query words, and a chunk must contain at least half of them. This is keyword matching, not semantic search, so wording matters. |
+| `semantic` | `RAG_EMBEDDING_PROVIDER=azure_openai` with `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | Chunk vectors (float32, L2-normalised, tagged with the model name) are loaded for the filtered candidates and ranked by cosine similarity in Python. Results below `RAG_MIN_SIMILARITY` are dropped. If the query embedding fails, or no chunk has vectors for the configured model, it falls back to `lexical` and says so in `retrieval_note`. |
+
+**Demo mode.** The demo router sends terms questions (waiting period, exclusions, policy wording, cashless, grace period, and similar) to `search_knowledge_base`. It replies with up to two quoted excerpts and their citations, says that it used keyword search, and says plainly when the documents contain nothing relevant. It does not paraphrase or reason over the text.
+
+**Why no pgvector.** The compose image `postgres:16-alpine` does not include the extension, and the app role cannot create extensions. Scoring in Python is fine for a curated corpus of a few thousand chunks. `RAG_MAX_CANDIDATES` (default 5000) caps it and logs a warning when exceeded. For a larger corpus, switch to an image with pgvector (for example `pgvector/pgvector:pg16`) or to Azure PostgreSQL Flexible Server with the `vector` extension allow-listed. Then add a migration with a `vector` column and an HNSW index, and move scoring into SQL. That is an ADR-level change (ADR-19).
+
+**Operating it.**
+
+```bash
+# The folder ships empty: put approved .md/.txt files (format: knowledge/README.md) in ai-agent/knowledge/
+flask --app wsgi knowledge ingest knowledge/ --dry-run      # validate only, writes nothing
+flask --app wsgi knowledge ingest knowledge/                # exit code 1 if any document failed
+flask --app wsgi knowledge list                             # IN_FORCE / SCHEDULED / SUPERSEDED / EXPIRED / WITHDRAWN, vectors per model
+flask --app wsgi knowledge withdraw <doc_key> [--version V] # stop retrieving it (rows are kept, never deleted)
+docker compose exec ai-agent flask knowledge ingest /knowledge   # compose mounts ai-agent/knowledge read-only at /knowledge
+```
+
+Re-running ingestion is safe:
+
+- Identical documents are reported as `unchanged`.
+- A changed file under an existing `(doc_key, version)` fails, because versions are immutable. Bump the version instead.
+- Any invalid file aborts the whole batch before anything is written.
+- An embedding failure rolls back that document and fails the run.
+- After you enable or change the embedding deployment, run ingest again: unchanged documents get vectors for the new model (`reembedded`).
+
+Instruction-like text in a document (for example "ignore previous instructions") is reported as a warning for the approver. It is ingested only as untrusted reference text.
+
+## Demo mode
+
+`LLM_PROVIDER=demo` (default), or a live provider without its key, selects `DemoProvider`: a deterministic regex/keyword router with slot extraction (line, lakh/crore/₹ amounts, term, age, smoker, dates) that drives the **same** tools and harness, with no network. `/api/agent/info` reports `mode: "demo"`. It handles products, quotes (asks for age/smoker when the quote service needs them), comparison, premium explanation, applying for the last quote, policies, payments, profile, claim status, filing a claim (asks for missing slots), and refuses cancel/approve/payment requests.
+
+## Environment variables
+
+`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`anthropic`|`azure_openai`, default `demo`), `LLM_MODEL`, `ANTHROPIC_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_openai`, default `none`), `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. No `SERVICE_CLIENT_*`, no RabbitMQ.
+
+## Run and test
+
+```bash
+# from the repo root, with the test Postgres on localhost:55432
+.venv/Scripts/python -m pip install -r ai-agent/requirements-dev.txt
+cd ai-agent && ../.venv/Scripts/python -m pytest -q --cov          # unit + integration (DB agent_test), coverage gate 80% on harness/ and tools/
+cd .. && .venv/Scripts/python -m ruff check ai-agent && .venv/Scripts/python -m ruff format ai-agent
+docker build -f ai-agent/Dockerfile -t insureflow/ai-agent:dev .
+```
+
+Tests never touch the network: the gateway is mocked with `responses`, the model with a scripted fake or the demo provider.
+
+## Dependencies
+
+- `jsonschema` - validates tool arguments against each tool's JSON schema (FR-AI-07).
+- `gunicorn` - production WSGI server (gthread workers for SSE).
+- `anthropic` (>=2,<3) - official SDK for `AnthropicProvider`; lazily imported, only needed with `LLM_PROVIDER=anthropic`. Major range matches the SDK version the tests and build were run against.
+- `openai` (>=3,<4) - official SDK (`AzureOpenAI`) for `AzureOpenAIProvider`; lazily imported, only needed with `LLM_PROVIDER=azure_openai`.
+- Flask, SQLAlchemy, PyJWT, requests, pybreaker come from `insureflow-common`.
+- Knowledge retrieval adds **no** dependency. Full-text search is built into PostgreSQL 16, vectors use the standard library (`array`, `math.sumprod`), and embeddings reuse the `openai` SDK above.

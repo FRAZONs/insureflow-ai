@@ -29,6 +29,10 @@ PNG_1X1 = bytes.fromhex(
 )
 
 
+# The gateway limits /api/agent/ to about 2 requests per second per IP (see api-gateway/nginx.conf).
+AGENT_PACE_SECONDS = 0.6
+
+
 class SmokeFailure(Exception):
     pass
 
@@ -51,6 +55,8 @@ class Api:
         self.token: str | None = None
 
     def call(self, method: str, path: str, expect: int | tuple[int, ...] = 200, **kwargs):
+        if path.startswith("/api/agent/"):
+            time.sleep(AGENT_PACE_SECONDS)
         headers = kwargs.pop("headers", {})
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -80,6 +86,69 @@ def poll(fn, until, what: str, timeout: float = 30.0):
             return last
         time.sleep(1)
     raise SmokeFailure(f"timed out waiting for {what}; last value: {last}")
+
+
+def sse_events(api: Api, path: str, body: dict) -> list[tuple[str, dict]]:
+    """POSTs to a server-sent-events endpoint and returns (event, data) pairs until the stream ends."""
+    import json
+
+    time.sleep(AGENT_PACE_SECONDS)
+    headers = {"Authorization": f"Bearer {api.token}", "Accept": "text/event-stream"}
+    resp = api.session.post(api.base + path, json=body, headers=headers, stream=True, timeout=60)
+    if resp.status_code != 200:
+        raise SmokeFailure(f"POST {path} -> {resp.status_code}: {resp.text[:300]}")
+    events: list[tuple[str, dict]] = []
+    name = "message"
+    for raw in resp.iter_lines(decode_unicode=True):
+        if raw is None:
+            continue
+        if raw.startswith("event:"):
+            name = raw[6:].strip()
+        elif raw.startswith("data:"):
+            events.append((name, json.loads(raw[5:].strip())))
+    return events
+
+
+def run_assistant(client: Api, step_no: int) -> None:
+    """The AI assistant (demo mode needs no API key): quote, then a confirmed application."""
+    info = client.call("GET", "/api/agent/info")
+    step(step_no, f"assistant online (mode={info['mode']}, {len(info['suggested_prompts'])} suggested prompts)")
+
+    conv = client.call("POST", "/api/agent/conversations", 201, json={})
+    path = f"/api/agent/conversations/{conv['id']}/messages"
+    events = sse_events(client, path, {"content": "I want health insurance for myself with coverage of 10 lakhs"})
+    names = [n for n, _ in events]
+    tools = [d["tool"] for n, d in events if n == "tool_status" and d["state"] == "done"]
+    final = next((d for n, d in events if n == "message"), None)
+    if names[-1] != "done" or final is None:
+        raise SmokeFailure(f"assistant stream incomplete: {names}")
+    kinds = [c["type"] for c in final["cards"]]
+    if "generate_quote" not in tools or "quote" not in kinds:
+        raise SmokeFailure(f"expected a quote via the tools, got tools={tools} cards={kinds}")
+    quote_card = next(c for c in final["cards"] if c["type"] == "quote")["quote"]
+    step(step_no + 1, f"assistant used {tools} and showed a quote card ({quote_card['premium']['amount']} paise)")
+
+    before = len(client.call("GET", "/api/policies?per_page=100")["items"])
+    events = sse_events(client, path, {"content": "Yes, apply for this quote"})
+    confirm = next((d for n, d in events if n == "confirmation_required"), None)
+    if confirm is None:
+        raise SmokeFailure(f"assistant did not ask for confirmation: {[n for n, _ in events]}")
+    mid = len(client.call("GET", "/api/policies?per_page=100")["items"])
+    if mid != before:
+        raise SmokeFailure("the assistant created a policy BEFORE the user confirmed")
+    step(step_no + 2, f"assistant asked for confirmation and created nothing yet ({confirm['tool']})")
+
+    result = client.call("POST", f"/api/agent/actions/{confirm['action_id']}/confirm", 200, json={})
+    after = len(client.call("GET", "/api/policies?per_page=100")["items"])
+    if result["status"] != "EXECUTED" or after != before + 1:
+        raise SmokeFailure(f"confirm did not create exactly one policy: {result['status']} {result['summary']}")
+    client.call("POST", f"/api/agent/actions/{confirm['action_id']}/confirm", 409, json={})
+    step(step_no + 3, f"confirmed: policy created ({result['summary']}); replaying the confirmation is refused")
+
+    history = client.call("GET", f"/api/agent/conversations/{conv['id']}")
+    if len(history["messages"]) < 4:
+        raise SmokeFailure("conversation history was not persisted")
+    step(step_no + 4, f"conversation history persisted ({len(history['messages'])} messages)")
 
 
 def run(base: str) -> None:
@@ -205,11 +274,15 @@ def run(base: str) -> None:
         admin.call("GET", f"/api/admin/{area}/stats")
     step(11, "admin stats reachable for all six services")
 
+    run_assistant(client, 12)
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default=os.getenv("GATEWAY_URL", "http://localhost:8080"))
     args = parser.parse_args(argv)
+    # Assistant replies contain the rupee sign; never let a narrow console encoding crash the run.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         run(args.base_url)
     except (SmokeFailure, requests.RequestException, KeyError, IndexError, TypeError) as exc:

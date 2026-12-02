@@ -18,9 +18,21 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - claims-service (FR-CLM-*): eligibility, claim state machine with append-only history, documents, `claim.approved` outbox event, settlement on `payout.succeeded`. 116 tests.
 - billing-service (FR-BIL-*): simulated gateway, idempotent payments, invoices, refunds, claim payouts, GST. 66 tests.
 - React frontend: client area (dashboard, products, quotes, policies, pay, claims, payments, profile and KYC) and admin area (dashboard, KYC review, applications, claims, payments, users). Dark premium design system with page transitions, particle backdrop and animated counters; fonts bundled locally.
+- AI assistant (FR-AI-01..12): `ai-agent` service with the model + harness design (input guard, tool registry, argument validator with repair loop, permission gate, single-use confirmation store bound to an argument hash, allow-listed executor using the user's own token, grounding output guard, append-only audit), demo provider that needs no API key plus Anthropic and Azure OpenAI providers, SSE chat endpoint, 115 tests at 97% coverage. Chat screen in the frontend with history, suggested prompts, live tool status and confirmation cards; gateway streaming route; compose service; `ai-agent` check in `scripts/validate.py`.
 - Full stack in `docker-compose.yml` (12 containers) and `scripts/smoke.py` end-to-end test.
+- Knowledge retrieval for the assistant (FR-AI-01, FR-AI-03, FR-AI-06; ADR-19):
+  - `search_knowledge_base` READ tool over approved documents in `agent_db` (migration `0002`).
+  - `flask knowledge ingest|list|withdraw` commands.
+  - Filtering by role scope, effective date and version supersession.
+  - PostgreSQL full-text retrieval by default; optional Azure OpenAI semantic retrieval.
+  - Citation checking and a harness-built Sources list in the output guard.
+  - Demo-mode routing for product-terms questions.
+  - New config `RAG_*` and `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`; compose mounts `ai-agent/knowledge` read-only. No new dependency.
+  - 47 new tests (162 total, 96% coverage on harness/tools/rag).
 
 ### Changed
+
+- `start_policy_application` now accepts the quote (`POST /api/quotes/{id}/accept`) and then creates the policy, both inside the one user-confirmed action, because the policy service requires an ACCEPTED quote. The executor allow-list gained that single path (documented in ARCHITECTURE.md §8).
 
 - Applied `ruff --fix` and `ruff format` across `scripts`, `services` and `libs` (import order, formatting only; no behavior change).
 

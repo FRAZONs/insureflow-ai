@@ -23,8 +23,8 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           </motion.div>
 
           <motion.h1
-            initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}
             className="mt-12 font-display text-6xl font-semibold leading-[1.05] tracking-tight text-fg"
           >
@@ -45,7 +45,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <Stagger className="mt-10 max-w-md space-y-3">
             {FEATURES.map((f) => (
               <StaggerItem key={f.title}>
-                <div className="flex items-start gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.035] p-4 backdrop-blur-md transition duration-300 hover:border-white/15 hover:bg-white/[0.06]">
+                <div className="flex items-start gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.035] p-4 transition-colors duration-300 hover:border-white/15 hover:bg-white/[0.06]">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500/30 to-violet-500/20 text-accent ring-1 ring-inset ring-indigo-400/30">
                     <Icon name={f.icon} />
                   </span>
@@ -78,7 +78,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
             <Logo size={40} />
           </div>
           <div className="relative">
-            <div className="absolute -inset-px rounded-[1.6rem] bg-gradient-to-br from-indigo-400/50 via-white/10 to-violet-500/40 opacity-70 blur-[1px]" />
+            <div className="absolute -inset-px rounded-[1.6rem] bg-gradient-to-br from-indigo-400/50 via-white/10 to-violet-500/40 opacity-70" />
             <div className="glass relative rounded-3xl p-7 sm:p-9">
               <h2 className="font-display text-3xl font-semibold tracking-tight text-fg">{title}</h2>
               {subtitle && <p className="mt-1.5 mb-6 text-sm text-fg-muted">{subtitle}</p>}

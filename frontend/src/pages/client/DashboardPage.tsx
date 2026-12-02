@@ -60,7 +60,7 @@ function ActionTile({ to, icon, title, text, primary }: { to: string; icon: Icon
           : 'border-white/10 bg-white/[0.04] text-fg hover:border-white/20 hover:bg-white/[0.07]'
       }`}
     >
-      {primary && <span className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/20 blur-2xl" />}
+      {primary && <span className="absolute -right-10 -top-12 h-40 w-40 rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(255,255,255,.28), rgba(255,255,255,0))' }} />}
       <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-xl ${primary ? 'bg-white/20' : 'bg-white/[0.07] text-accent'}`}>
         <Icon name={icon} className="h-6 w-6" />
       </span>

@@ -151,8 +151,8 @@ function CardPreview({ number, name, expiry }: { number: string; name: string; e
   return (
     <div className="animate-float-slow" aria-hidden>
       <div className="relative aspect-[1.586/1] w-full max-w-sm overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-indigo-500 via-violet-600 to-fuchsia-600 p-6 shadow-glow-lg">
-        <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-cyan-300/30 blur-3xl" />
-        <div className="absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-fuchsia-300/25 blur-3xl" />
+        <div className="absolute -right-12 -top-14 h-56 w-56 rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(103,232,249,.4), rgba(103,232,249,0))' }} />
+        <div className="absolute -bottom-20 -left-12 h-56 w-56 rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(240,171,252,.35), rgba(240,171,252,0))' }} />
         <div className="relative flex h-full flex-col justify-between text-white">
           <div className="flex items-center justify-between">
             <span className="h-8 w-11 rounded-md bg-gradient-to-br from-amber-200 to-amber-400/80" />

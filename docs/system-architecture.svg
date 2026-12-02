@@ -1,0 +1,346 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1120" width="1600" height="1120" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>InsureFlow AI: complete system architecture</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker></defs>
+<rect x="0" y="0" width="1600" height="1120" fill="#ffffff"/>
+<rect x="0" y="0" width="1600" height="70" fill="#0f2747"/>
+<text x="28" y="36" font-size="26" font-weight="700" fill="#ffffff" text-anchor="start">InsureFlow AI · Complete System Architecture</text>
+<text x="28" y="59" font-size="14" font-weight="400" fill="#c9d6ea" text-anchor="start">Flask microservices  |  Model + harness AI agent  |  RAG  |  Event-driven  |  docker compose → Azure AKS</text>
+<text x="1572" y="36" font-size="13" font-weight="600" fill="#ffd98a" text-anchor="end">Pricing and payments are simulated</text>
+<text x="1572" y="56" font-size="12" font-weight="400" fill="#c9d6ea" text-anchor="end">(demonstration platform)</text>
+<rect x="20" y="80" width="1560" height="40" rx="10" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<text x="34" y="105" font-size="12.5" font-weight="700" fill="#6b4fbb" text-anchor="start">BUSINESS MODULES</text>
+<rect x="180" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="276.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Identity &amp; access</text>
+<rect x="379" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="475.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Customers &amp; KYC</text>
+<rect x="578" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="674.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Products &amp; policies</text>
+<rect x="777" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="873.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Quotes &amp; underwriting</text>
+<rect x="976" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="1072.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Claims</text>
+<rect x="1175" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="1271.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">Billing &amp; payments</text>
+<rect x="1374" y="87" width="193" height="26" rx="13" fill="#ffffff" stroke="#6b4fbb" stroke-width="1.2"/>
+<text x="1470.5" y="105" font-size="12.5" font-weight="600" fill="#3d2c7a" text-anchor="middle">AI assistant + RAG</text>
+<rect x="20" y="132" width="290" height="312" rx="12" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.6"/>
+<text x="34" y="154" font-size="14" font-weight="700" fill="#3b6fb6" text-anchor="start">USERS / ROLES</text>
+<rect x="32" y="166" width="266" height="62" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="42" y="185" font-size="13" font-weight="700" fill="#1a202c" text-anchor="start">CLIENT (customer)</text>
+<text x="42" y="202.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Buy and view policies, pay,</text>
+<text x="42" y="216.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">file claims, chat with the assistant</text>
+<rect x="32" y="234" width="266" height="62" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="42" y="253" font-size="13" font-weight="700" fill="#1a202c" text-anchor="start">AGENT (human agent)</text>
+<text x="42" y="270.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Assigned customers only: quotes,</text>
+<text x="42" y="284.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">applications and claims for them</text>
+<rect x="32" y="302" width="266" height="62" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="42" y="321" font-size="13" font-weight="700" fill="#1a202c" text-anchor="start">ADMIN</text>
+<text x="42" y="338.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">KYC review, claim decisions, users,</text>
+<text x="42" y="352.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">products, audit trail and stats</text>
+<rect x="32" y="370" width="266" height="62" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="42" y="389" font-size="13" font-weight="700" fill="#1a202c" text-anchor="start">SERVICE (machine identity)</text>
+<text x="42" y="406.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Service-to-service calls,</text>
+<text x="42" y="420.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">accepted on /internal/* only</text>
+<rect x="20" y="456" width="290" height="384" rx="12" fill="#fdecea" stroke="#c0392b" stroke-width="1.6"/>
+<text x="34" y="478" font-size="14" font-weight="700" fill="#c0392b" text-anchor="start">SECURITY (DEFENSE IN DEPTH)</text>
+<rect x="32" y="485" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="504" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">Edge (Nginx)</text>
+<text x="42" y="521.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">TLS, HSTS, CSP, CORS allow-list;</text>
+<text x="42" y="535.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">rate limits auth 5, API 30, agent 2 r/s</text>
+<rect x="32" y="543" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="562" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">Authentication</text>
+<text x="42" y="579.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">JWT RS256 checked in every service</text>
+<text x="42" y="593.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">via JWKS; httpOnly refresh cookie</text>
+<rect x="32" y="601" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="620" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">Authorization</text>
+<text x="42" y="637.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">Role check on every route; owner</text>
+<text x="42" y="651.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">check in service layer (404 for others)</text>
+<rect x="32" y="659" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="678" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">Data</text>
+<text x="42" y="695.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">DB + login role per service, Argon2id,</text>
+<text x="42" y="709.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">hashed tokens, PII-redacted logs</text>
+<rect x="32" y="717" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="736" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">AI safety</text>
+<text x="42" y="753.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">User's own JWT, role-filtered tools,</text>
+<text x="42" y="767.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">confirm gate, grounding, audit</text>
+<rect x="32" y="775" width="266" height="55" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.4"/>
+<text x="42" y="794" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="start">Supply chain</text>
+<text x="42" y="811.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">Pinned deps, gitleaks, non-root images;</text>
+<text x="42" y="825.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="start">Snyk + Trivy in M10 (planned)</text>
+<rect x="325" y="132" width="945" height="386" rx="12" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="339" y="154" font-size="14" font-weight="700" fill="#3c8a4a" text-anchor="start">RUNTIME · docker compose today (13 containers) → Azure AKS target (M9, planned)</text>
+<rect x="340" y="168" width="138" height="110" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<text x="409.0" y="187" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">Web app</text>
+<text x="409.0" y="204.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">React 18 + Vite</text>
+<text x="409.0" y="218.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Tailwind CSS</text>
+<text x="409.0" y="233.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">TanStack Query</text>
+<text x="409.0" y="247.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">role-based routes</text>
+<rect x="340" y="292" width="138" height="120" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<text x="409.0" y="311" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">Assistant chat</text>
+<text x="409.0" y="328.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">streamed answers</text>
+<text x="409.0" y="342.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">(SSE)</text>
+<text x="409.0" y="357.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">live tool status</text>
+<text x="409.0" y="371.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Confirm / Reject</text>
+<text x="409.0" y="386.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">cards</text>
+<path d="M310,222 H338" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="498" y="168" width="158" height="244" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
+<text x="577.0" y="187" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">API Gateway</text>
+<text x="577.0" y="204.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Nginx</text>
+<text x="577.0" y="218.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle"></text>
+<text x="577.0" y="233.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">routes /api/* by prefix</text>
+<text x="577.0" y="247.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">rate limiting</text>
+<text x="577.0" y="262.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">CORS + security headers</text>
+<text x="577.0" y="276.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">X-Request-ID</text>
+<text x="577.0" y="291.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">denies /internal, /metrics</text>
+<text x="577.0" y="305.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">serves the React build</text>
+<text x="577.0" y="320.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">SSE streaming for agent</text>
+<text x="577.0" y="334.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle"></text>
+<text x="577.0" y="349.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">port 8080 locally</text>
+<path d="M478,222 H496" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M478,350 H496" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<text x="672" y="173" font-size="12.5" font-weight="700" fill="#2f6b3a" text-anchor="start">Flask microservices: one image, database and deployment each</text>
+<rect x="672" y="181" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="765.0" y="200" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">identity-service :5001</text>
+<text x="765.0" y="217.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">users, roles, tokens, JWKS</text>
+<rect x="867" y="181" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="960.0" y="200" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">customer-service :5002</text>
+<text x="960.0" y="217.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">profiles, KYC docs, agents</text>
+<rect x="1062" y="181" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="1155.0" y="200" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">policy-service :5003</text>
+<text x="1155.0" y="217.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">products, policy lifecycle</text>
+<rect x="672" y="256" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="765.0" y="275" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">quote-service :5004</text>
+<text x="765.0" y="292.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">pricing, underwriting</text>
+<rect x="867" y="256" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="960.0" y="275" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">claims-service :5005</text>
+<text x="960.0" y="292.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">claims, documents, history</text>
+<rect x="1062" y="256" width="186" height="66" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="1155.0" y="275" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">billing-service :5006</text>
+<text x="1155.0" y="292.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">payments, invoices, refunds</text>
+<rect x="672" y="330" width="381" height="82" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<text x="862.5" y="349" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">ai-agent :5007 (non-domain)</text>
+<text x="862.5" y="366.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">model + harness, 10 tools, knowledge retrieval (RAG)</text>
+<text x="862.5" y="380.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">calls the services only through the gateway,</text>
+<text x="862.5" y="395.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">with the signed-in user's own JWT</text>
+<rect x="1062" y="330" width="186" height="82" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="1155.0" y="349" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Workers ×3</text>
+<text x="1155.0" y="366.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">policy / claims / billing:</text>
+<text x="1155.0" y="380.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">outbox relay +</text>
+<text x="1155.0" y="395.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">event consumers</text>
+<path d="M656,212 H670" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M672,396 H658" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<text x="661" y="425" font-size="10" font-weight="600" fill="#6b4fbb" text-anchor="middle">tool calls</text>
+<rect x="340" y="440" width="908" height="30" rx="6" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="794" y="460" font-size="11.5" font-weight="600" fill="#3a3f4a" text-anchor="middle">libs/insureflow-common: JWT verification · error envelope · JSON logs · resilient HTTP client · outbox</text>
+<text x="794" y="494" font-size="11" font-weight="400" fill="#2f6b3a" text-anchor="middle" font-style="italic">Sync REST between services on /internal/* with a SERVICE token: timeouts 2 s / 5 s, retries, circuit breaker; fail closed on KYC, eligibility and amount due</text>
+<rect x="325" y="530" width="945" height="148" rx="12" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.6"/>
+<text x="339" y="552" font-size="14" font-weight="700" fill="#6b4fbb" text-anchor="start">AI ASSISTANT · model + harness inside ai-agent (the model only proposes; the harness decides)</text>
+<rect x="337" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="351" cy="577" r="9" fill="#6b4fbb"/>
+<text x="351" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="399.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Input guard</text>
+<text x="399.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">JWT; 20/min, 200/day</text>
+<text x="399.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">≤ 2000 characters</text>
+<rect x="468" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="482" cy="577" r="9" fill="#6b4fbb"/>
+<text x="482" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="530.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Context</text>
+<text x="530.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">system prompt,</text>
+<text x="530.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">history, token budget</text>
+<rect x="599" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="613" cy="577" r="9" fill="#6b4fbb"/>
+<text x="613" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="661.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Model</text>
+<text x="661.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Anthropic, Azure</text>
+<text x="661.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">OpenAI or demo</text>
+<rect x="730" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="744" cy="577" r="9" fill="#6b4fbb"/>
+<text x="744" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="792.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Validate + gate</text>
+<text x="792.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">JSON schema, role</text>
+<text x="792.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">filter, ≤ 6 tool steps</text>
+<rect x="861" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="875" cy="577" r="9" fill="#6b4fbb"/>
+<text x="875" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="923.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Confirm</text>
+<text x="923.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">claim, application:</text>
+<text x="923.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">single use, 5 min</text>
+<rect x="992" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="1006" cy="577" r="9" fill="#6b4fbb"/>
+<text x="1006" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="1054.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Execute</text>
+<text x="1054.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">allow-listed paths</text>
+<text x="1054.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">via the gateway</text>
+<rect x="1123" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
+<circle cx="1137" cy="577" r="9" fill="#6b4fbb"/>
+<text x="1137" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<text x="1185.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Output guard</text>
+<text x="1185.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">grounding, citations,</text>
+<text x="1185.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">disclaimer, audit</text>
+<path d="M462,612 H467" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M593,612 H598" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M724,612 H729" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M855,612 H860" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M986,612 H991" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M1117,612 H1122" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="325" y="690" width="945" height="150" rx="12" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.6"/>
+<text x="339" y="712" font-size="14" font-weight="700" fill="#2a8c8c" text-anchor="start">KNOWLEDGE RETRIEVAL (RAG) · approved documents only, never customer records</text>
+<rect x="337.0" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="351.0" cy="737" r="9" fill="#2a8c8c"/>
+<text x="351.0" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="410.5" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Approved docs</text>
+<text x="410.5" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">brochures, wordings,</text>
+<text x="410.5" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">FAQs, UW guides</text>
+<rect x="491.6" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="505.6" cy="737" r="9" fill="#2a8c8c"/>
+<text x="505.6" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="565.1" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Validate</text>
+<text x="565.1" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">front matter, dates,</text>
+<text x="565.1" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">PUBLIC / STAFF only</text>
+<rect x="646.2" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="660.2" cy="737" r="9" fill="#2a8c8c"/>
+<text x="660.2" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="719.7" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Chunk</text>
+<text x="719.7" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">by Markdown section,</text>
+<text x="719.7" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">1200 chars + overlap</text>
+<rect x="800.8" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="814.8" cy="737" r="9" fill="#2a8c8c"/>
+<text x="814.8" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="874.3" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Embed (optional)</text>
+<text x="874.3" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Azure OpenAI;</text>
+<text x="874.3" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">default: keyword</text>
+<rect x="955.4" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="969.4" cy="737" r="9" fill="#2a8c8c"/>
+<text x="969.4" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="1028.9" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Store + search</text>
+<text x="1028.9" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">agent_db full-text or</text>
+<text x="1028.9" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">cosine; role, date filters</text>
+<rect x="1110.0" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
+<circle cx="1124.0" cy="737" r="9" fill="#2a8c8c"/>
+<text x="1124.0" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="1183.5" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Cited answer</text>
+<text x="1183.5" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">[KB-…] markers +</text>
+<text x="1183.5" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">harness Sources list</text>
+<path d="M484.0,772 H490.6" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M638.6,772 H645.2" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M793.2,772 H799.8" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M947.8,772 H954.4" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M1102.4,772 H1109.0" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="1285" y="132" width="295" height="386" rx="12" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.6"/>
+<text x="1299" y="154" font-size="14" font-weight="700" fill="#c58a1e" text-anchor="start">DATA LAYER (PRIVATE)</text>
+<rect x="1297" y="164" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
+<text x="1432.5" y="183" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">PostgreSQL 16</text>
+<text x="1432.5" y="200.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">7 databases, 7 login roles</text>
+<text x="1432.5" y="214.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">identity_db … billing_db, agent_db</text>
+<text x="1432.5" y="229.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">no cross-database joins (ADR-03)</text>
+<rect x="1297" y="252" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
+<text x="1432.5" y="271" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">RabbitMQ 3.13</text>
+<text x="1432.5" y="288.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">topic exchange insureflow.events</text>
+<text x="1432.5" y="302.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">transactional outbox + DLQ</text>
+<text x="1432.5" y="317.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">idempotent consumers</text>
+<rect x="1297" y="340" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
+<text x="1432.5" y="359" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">File storage</text>
+<text x="1432.5" y="376.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">KYC and claim documents</text>
+<text x="1432.5" y="390.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">local volume (dev)</text>
+<text x="1432.5" y="405.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Azure Blob Storage (prod)</text>
+<rect x="1297" y="428" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
+<text x="1432.5" y="447" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">Append-only audit</text>
+<text x="1432.5" y="464.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">audit_log per service</text>
+<text x="1432.5" y="478.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">tool_audit in agent_db</text>
+<text x="1432.5" y="493.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">(DB trigger blocks edits)</text>
+<path d="M1250,262 H1283" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<rect x="1285" y="530" width="295" height="310" rx="12" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.6"/>
+<text x="1299" y="552" font-size="14" font-weight="700" fill="#7b8190" text-anchor="start">EXTERNAL INTEGRATIONS</text>
+<rect x="1297" y="562" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="1432.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">LLM provider (optional)</text>
+<text x="1432.5" y="598.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Anthropic or Azure OpenAI;</text>
+<text x="1432.5" y="612.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">demo mode needs no API key</text>
+<rect x="1297" y="630" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="1432.5" y="649" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Embeddings (optional)</text>
+<text x="1432.5" y="666.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Azure OpenAI deployment for</text>
+<text x="1432.5" y="680.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">semantic RAG; default keyword</text>
+<rect x="1297" y="698" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="1432.5" y="717" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Payment gateway</text>
+<text x="1432.5" y="734.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">simulated inside billing-service;</text>
+<text x="1432.5" y="748.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">test cards, no real money</text>
+<rect x="1297" y="766" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="1432.5" y="785" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Azure platform (planned)</text>
+<text x="1432.5" y="802.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">AKS, ACR, Key Vault, PostgreSQL</text>
+<text x="1432.5" y="816.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Flexible Server, Azure Monitor</text>
+<rect x="20" y="856" width="640" height="216" rx="12" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.6"/>
+<text x="34" y="878" font-size="14" font-weight="700" fill="#3b6fb6" text-anchor="start">CI/CD &amp; DEVSECOPS</text>
+<rect x="32" y="890" width="112" height="92" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="88.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Code</text>
+<text x="88.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">GitHub,</text>
+<text x="88.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Conventional</text>
+<text x="88.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Commits</text>
+<rect x="154" y="890" width="112" height="92" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="210.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">CI (Actions)</text>
+<text x="210.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">gitleaks + ruff</text>
+<text x="210.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">pytest ≥ 80%</text>
+<text x="210.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">validate.py</text>
+<rect x="276" y="890" width="112" height="92" rx="8" fill="#e8f1fb" stroke="#3b6fb6" stroke-width="1.4"/>
+<text x="332.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Containerize</text>
+<text x="332.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Docker,</text>
+<text x="332.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">python:3.13-slim</text>
+<text x="332.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">non-root user</text>
+<rect x="398" y="890" width="112" height="92" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="454.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Scan (M10)</text>
+<text x="454.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Snyk + Trivy</text>
+<text x="454.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle"></text>
+<text x="454.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">planned</text>
+<rect x="520" y="890" width="112" height="92" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="576.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Deploy (M9-10)</text>
+<text x="576.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Kustomize</text>
+<text x="576.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">overlays → AKS</text>
+<text x="576.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">planned</text>
+<path d="M144,936 H153" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M266,936 H275" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M388,936 H397" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<path d="M510,936 H519" stroke="#4a5568" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<text x="34" y="1006" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Today: gitleaks + the validation harness (lint, secrets, tests, compose) run on every push and PR.</text>
+<text x="34" y="1024" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Images are tagged with the git SHA; rollback = redeploy the previous tag.</text>
+<text x="34" y="1042" font-size="11" font-weight="600" fill="#7b8190" text-anchor="start" font-style="italic">Grey = planned (not built yet).</text>
+<rect x="672" y="856" width="520" height="216" rx="12" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.6"/>
+<text x="686" y="878" font-size="14" font-weight="700" fill="#3c8a4a" text-anchor="start">MONITORING, LOGGING &amp; OBSERVABILITY</text>
+<rect x="684" y="890" width="116" height="92" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="742.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">JSON logs</text>
+<text x="742.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">request-id on</text>
+<text x="742.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">every call,</text>
+<text x="742.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">PII redacted</text>
+<rect x="810" y="890" width="116" height="92" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="868.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Health</text>
+<text x="868.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">/health/live</text>
+<text x="868.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">/health/ready</text>
+<text x="868.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">(DB, migrations)</text>
+<rect x="936" y="890" width="116" height="92" rx="8" fill="#eaf6ec" stroke="#3c8a4a" stroke-width="1.4"/>
+<text x="994.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Metrics</text>
+<text x="994.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">/metrics,</text>
+<text x="994.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Prometheus</text>
+<text x="994.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">format</text>
+<rect x="1062" y="890" width="116" height="92" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
+<text x="1120.0" y="909" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Monitoring</text>
+<text x="1120.0" y="926.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Azure Monitor,</text>
+<text x="1120.0" y="940.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Managed Grafana</text>
+<text x="1120.0" y="955.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">planned (M11)</text>
+<text x="686" y="1006" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">The gateway blocks /metrics and /health from outside;</text>
+<text x="686" y="1024" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">they are reachable only inside the container network.</text>
+<text x="686" y="1042" font-size="11" font-weight="400" fill="#2d3748" text-anchor="start">Agent stats and the audit trail: GET /api/admin/agent/stats, /api/agent/audit.</text>
+<rect x="1204" y="856" width="376" height="216" rx="12" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.6"/>
+<text x="1218" y="878" font-size="14" font-weight="700" fill="#6b4fbb" text-anchor="start">KEY PROPERTIES</text>
+<text x="1220" y="896" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="896" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">Six domain services, each with its own database</text>
+<text x="1220" y="920" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="920" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">Zero trust: every service verifies the JWT</text>
+<text x="1220" y="944" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="944" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">Events at least once, effects exactly once</text>
+<text x="1220" y="968" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="968" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">AI proposes; the harness validates and executes</text>
+<text x="1220" y="992" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="992" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">Consequential actions need the user's click</text>
+<text x="1220" y="1016" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="1016" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">Demo mode works with no API keys</text>
+<text x="1220" y="1040" font-size="13" font-weight="700" fill="#3c8a4a" text-anchor="start">✓</text>
+<text x="1238" y="1040" font-size="12" font-weight="400" fill="#2d3748" text-anchor="start">RAG answers cite approved documents only</text>
+<text x="800" y="1100" font-size="12" font-weight="400" fill="#4a5568" text-anchor="middle" font-style="italic">Built and smoke-tested on docker compose. Not built yet: Kubernetes (M9), full CI/CD (M10), production readiness (M11). Details: ARCHITECTURE.md.</text>
+</svg>

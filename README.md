@@ -2,6 +2,8 @@
 
 An insurance management platform: six Flask microservices (identity, customer, policy, quote, claims, billing), an Nginx API gateway, a React frontend and an AI assistant built as a *model + harness*. Pricing and payments are **simulated and labelled as such**.
 
+![InsureFlow AI system architecture](docs/system-architecture.svg)
+
 > Status: milestone **M0 (Foundations)**. Only `identity-service` and the shared library exist so far. See [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Documents

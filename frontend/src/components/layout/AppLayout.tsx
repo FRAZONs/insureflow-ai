@@ -16,6 +16,7 @@ interface NavItem {
 const NAV: Record<Role, NavItem[]> = {
   CLIENT: [
     { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/assistant', label: 'AI Assistant', icon: 'chat' },
     { to: '/products', label: 'Products', icon: 'products' },
     { to: '/quotes', label: 'Quotes', icon: 'quotes' },
     { to: '/policies', label: 'Policies', icon: 'policies' },
@@ -30,6 +31,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/claims', label: 'Claims', icon: 'claims' },
     { to: '/admin/payments', label: 'Payments', icon: 'payments' },
     { to: '/admin/users', label: 'Users', icon: 'users' },
+    { to: '/admin/assistant', label: 'AI Assistant', icon: 'chat' },
   ],
   AGENT: [{ to: '/agent', label: 'Home', icon: 'dashboard' }],
 };
@@ -131,7 +133,7 @@ export function AppLayout() {
 
       <div className="relative z-10 flex min-h-screen">
         {/* Desktop sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-white/[0.06] bg-ink-950/50 p-5 backdrop-blur-2xl lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-white/[0.06] bg-ink-950/80 p-5 lg:flex">
           <div className="px-1 pb-8 pt-1">
             <Logo />
           </div>
@@ -143,7 +145,7 @@ export function AppLayout() {
 
         <div className="min-w-0 flex-1">
           {/* Mobile top bar */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.06] bg-ink-950/70 px-4 py-3 backdrop-blur-xl lg:hidden">
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.06] bg-ink-950/95 px-4 py-3 lg:hidden">
             <Logo size={32} />
             <button
               type="button"
@@ -170,7 +172,7 @@ export function AppLayout() {
           <>
             <motion.div
               key="scrim"
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-40 bg-black/70 lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -180,7 +182,7 @@ export function AppLayout() {
               key="drawer"
               id="mobile-nav"
               aria-label="Main"
-              className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-white/10 bg-ink-900/95 p-5 backdrop-blur-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-white/10 bg-ink-900 p-5 lg:hidden"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}

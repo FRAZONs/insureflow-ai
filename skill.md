@@ -31,7 +31,7 @@ All functional and non-functional requirements live in REQUIREMENTS.md with IDs 
 | quote-service | quotes, pricing rules, underwriting decisions | create policies |
 | claims-service | claims, claim documents, claim history | move money |
 | billing-service | payments, invoices, refunds, payouts, idempotency keys | change policy/claim status directly (it emits events instead) |
-| ai-agent | conversations, pending actions, tool audit | hold DB credentials for any domain DB, or call `/internal/*` |
+| ai-agent | conversations, pending actions, tool audit, approved knowledge documents (reference only) | hold DB credentials for any domain DB, or call `/internal/*` |
 | api-gateway | routing, edge security | contain business logic |
 
 **Boundary rules**
@@ -210,6 +210,7 @@ Every service reads (and **fails fast at startup** when a required var is missin
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | gateway |
 | `LOG_LEVEL` | `INFO` | |
 | `LLM_PROVIDER` / `LLM_MODEL` / `ANTHROPIC_API_KEY` / `AZURE_OPENAI_*` | `demo` | agent only; missing key means demo mode |
+| `RAG_EMBEDDING_PROVIDER` / `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` / `RAG_*` | `none` | agent only; `none` = full-text knowledge retrieval, `azure_openai` = semantic (ADR-19) |
 
 Templates live in `.env.example`. Real `.env` files are git-ignored. **Never** commit a real secret, even a "dev" one that resembles a real key format.
 

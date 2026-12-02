@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import { useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { EASE } from '../fx/motion';
 
@@ -69,10 +69,17 @@ export function Card({
   className?: string;
   lift?: boolean;
 }) {
+  const frame = useRef(0);
   function onMove(e: MouseEvent<HTMLElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    const el = e.currentTarget;
+    const { clientX, clientY } = e;
+    if (frame.current) return; // at most one style write per animation frame
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${clientX - rect.left}px`);
+      el.style.setProperty('--my', `${clientY - rect.top}px`);
+    });
   }
   return (
     <section onMouseMove={onMove} className={`card ${lift ? 'card-lift' : ''} ${className}`}>
@@ -201,7 +208,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'success' 
   };
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border p-3.5 pl-5 text-sm backdrop-blur before:absolute before:inset-y-0 before:left-0 before:w-1 ${tones[tone]}`}
+      className={`relative overflow-hidden rounded-xl border p-3.5 pl-5 text-sm before:absolute before:inset-y-0 before:left-0 before:w-1 ${tones[tone]}`}
     >
       {children}
     </div>

@@ -185,6 +185,18 @@ def check_claude_config() -> tuple[str, str, str]:
         fm = parse_frontmatter(path.read_text(encoding="utf-8"))
         if not fm or fm.get("name") != agent or not fm.get("description"):
             problems.append(f"agent frontmatter invalid: {agent}")
+        copilot_path = ROOT / ".github" / "agents" / f"{agent}.agent.md"
+        if not copilot_path.is_file():
+            problems.append(f"Copilot agent missing: {agent}")
+            continue
+        copilot_fm = parse_frontmatter(copilot_path.read_text(encoding="utf-8"))
+        if (
+            not copilot_fm
+            or copilot_fm.get("name") != agent
+            or not copilot_fm.get("description")
+            or not copilot_fm.get("tools")
+        ):
+            problems.append(f"Copilot agent frontmatter invalid: {agent}")
     skills = list((ROOT / ".claude" / "skills").glob("*/SKILL.md"))
     if not skills:
         problems.append("no skills in .claude/skills/*/SKILL.md")
@@ -198,9 +210,20 @@ def check_claude_config() -> tuple[str, str, str]:
     claude_md = ROOT / "CLAUDE.md"
     if claude_md.is_file() and "@skill.md" not in claude_md.read_text(encoding="utf-8"):
         problems.append("CLAUDE.md does not import @skill.md")
+    orchestrator = ROOT / ".github" / "agents" / "insureflow-orchestrator.agent.md"
+    if not orchestrator.is_file():
+        problems.append("Copilot orchestrator missing")
+    else:
+        fm = parse_frontmatter(orchestrator.read_text(encoding="utf-8"))
+        if not fm or fm.get("name") != "insureflow-orchestrator" or not fm.get("agents"):
+            problems.append("Copilot orchestrator frontmatter invalid")
     if problems:
         return FAIL, "; ".join(problems), ""
-    return PASS, f"{len(REQUIRED_AGENTS)} agents, {len(skills)} skill(s), {len(commands)} commands", ""
+    return (
+        PASS,
+        f"{len(REQUIRED_AGENTS)} Claude + Copilot role agents, {len(skills)} skill(s), {len(commands)} commands",
+        "",
+    )
 
 
 def check_secrets() -> tuple[str, str, str]:
@@ -263,6 +286,18 @@ def check_harness_selftest() -> tuple[str, str, str]:
         return FAIL, "pytest not installed: pip install -r requirements-dev.txt", ""
     code, out = run([sys.executable, "-m", "pytest", "-q", "--no-header", str(tests)])
     summary = out.strip().splitlines()[-1] if out.strip() else "no output"
+    return (PASS if code == 0 else FAIL), summary, out
+
+
+def check_ai_agent() -> tuple[str, str, str]:
+    agent = ROOT / "ai-agent"
+    if not (agent / "tests").is_dir():
+        return SKIP, "ai-agent has no tests/ directory yet", ""
+    if not python_module_available("pytest"):
+        return FAIL, "pytest not installed: pip install -r requirements-dev.txt", ""
+    code, out = run([sys.executable, "-m", "pytest", "-q", "--no-header", "--cov", "--cov-report=term"], cwd=agent)
+    lines = out.strip().splitlines()
+    summary = lines[-1] if lines else "no output"
     return (PASS if code == 0 else FAIL), summary, out
 
 
@@ -354,6 +389,7 @@ def build_checks() -> list[Check]:
         Check("secrets", "project", check_secrets),
         Check("lint", "project", check_lint),
         Check("harness-selftest", "project", check_harness_selftest),
+        Check("ai-agent", "project", check_ai_agent),
         Check("compose", "project", check_compose),
         Check("frontend", "project", check_frontend),
         Check("k8s", "project", check_k8s),

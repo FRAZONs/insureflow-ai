@@ -11,6 +11,8 @@
 
 ## 1. System context
 
+Overview diagram of the whole system: [docs/system-architecture.svg](docs/system-architecture.svg) (RAG detail: [docs/rag-architecture.svg](docs/rag-architecture.svg)).
+
 ```mermaid
 flowchart TB
     subgraph Users
@@ -79,6 +81,7 @@ Each row is a decision with the reason behind it. Changing one needs a new ADR e
 | ADR-15 | Tooling: **ruff** (lint + format), **pytest** + pytest-cov, **schemathesis** (contract), **gitleaks**, **Snyk**, **Trivy** | Fast, and each covers a distinct harness gate. Trivy fills the container-scanning step without a paid account. | flake8 + black + isort (three tools where one is enough) |
 | ADR-16 | Container base `python:3.13-slim`, non-root user, gunicorn | 3.13 has mature wheel coverage for all dependencies (local 3.14 is fine for tooling). Slim image, smaller attack surface. | Alpine (musl wheel issues with psycopg/cryptography) |
 | ADR-17 | Policy expiry with a **K8s CronJob** (or a compose `scheduler` container) running `flask expire-policies` | Keeps scheduling out of request-serving pods, so replicas don't double-run it. The command is idempotent anyway. | APScheduler inside the app (runs once per replica) |
+| ADR-19 | AI agent **knowledge retrieval (RAG)** lives in `agent_db` (`knowledge_documents`, `knowledge_chunks`) behind a READ tool, `search_knowledge_base`. By default it uses lexical retrieval with PostgreSQL full-text search. Semantic retrieval is optional and uses an **Azure OpenAI embedding deployment**, with vectors stored as bytes and scored in the app. | It needs no new service, extension or dependency. `postgres:16-alpine` has no pgvector and Anthropic has no embeddings API, so lexical retrieval keeps demo mode and Anthropic-only deployments working deterministically. Documents are general reference material only, filtered by role scope, effective dates and version supersession. Customer data stays behind the domain APIs. | pgvector (not in the image; it needs an image or Flexible Server change, which is the documented upgrade path for large corpora). A vector DB service (new infrastructure). Voyage AI embeddings for Anthropic users (new vendor and key; decided 2026-12-02: not adopted, Anthropic deployments keep lexical retrieval unless an Azure OpenAI embedding deployment is added). LangChain/LlamaIndex (ADR-14). |
 | ADR-18 | Uploads go through a **StorageAdapter**: `LocalStorage` (dev volume) or `AzureBlobStorage` (prod). Downloads use short-lived signed URLs or streamed, authorized endpoints. | Keeps binaries out of Postgres. Cloud-portable. | Storing BLOBs in the DB |
 
 ---
@@ -492,7 +495,7 @@ State transitions are implemented as an explicit transition table in each servic
 | `quote_db` | Quote | `quote_svc` | quotes, quote_factors, pricing_rule_versions, pricing_rules, audit_log |
 | `claims_db` | Claims | `claims_svc` | claims, claim_documents, claim_history, audit_log, outbox_events, processed_events |
 | `billing_db` | Billing | `billing_svc` | payments, idempotency_keys, invoices, invoice_lines, refunds, payouts, audit_log, outbox_events, processed_events |
-| `agent_db` | AI Agent | `agent_svc` | conversations, messages, pending_actions, tool_audit |
+| `agent_db` | AI Agent | `agent_svc` | conversations, messages, pending_actions, tool_audit, knowledge_documents, knowledge_chunks |
 
 **Rules**
 
@@ -549,6 +552,7 @@ flowchart LR
 | Tool | Calls | Tier | Roles |
 |---|---|---|---|
 | `search_insurance_products(line?, query?)` | GET /api/products | READ | all |
+| `search_knowledge_base(query, category?, doc_type?, top_k?)` | agent_db knowledge base (no gateway call) | READ | all; documents filtered by `access_scope` (PUBLIC: all roles, STAFF: AGENT/ADMIN) |
 | `generate_quote(product_code, sum_insured, term_years, risk_inputs)` | POST /api/quotes | READ* | CLIENT, AGENT |
 | `compare_policies(product_codes[], risk_inputs)` | POST /api/quotes/compare | READ | all |
 | `get_customer_profile()` | GET /api/customers/{sub} | READ | CLIENT |
@@ -556,13 +560,15 @@ flowchart LR
 | `get_claim_status(claim_id \| claim_number)` | GET /api/claims/{id} | READ | all |
 | `get_payment_history(limit?)` | GET /api/payments/customer/{sub} | READ | CLIENT |
 | `submit_claim(policy_id, incident_date, amount, description)` | POST /api/claims | **CONFIRM** | CLIENT, AGENT |
-| `start_policy_application(quote_id)` | POST /api/policies | **CONFIRM** | CLIENT, AGENT |
+| `start_policy_application(quote_id)` | POST /api/quotes/{id}/accept, then POST /api/policies | **CONFIRM** | CLIENT, AGENT |
 
 \* A quote is non-binding and creates no obligation, so it does not need confirmation. It is still audited.
 
 **Explicitly impossible**: no SQL tool, no generic HTTP tool, no code execution, no payment, cancellation or claim-decision tools. The executor can only reach a fixed allow-list of `(method, path template)` pairs. The gateway URL is fixed by configuration.
 
 **Prompt-injection posture**: tool results and uploaded-document text are wrapped in delimited `<tool_result>` blocks marked untrusted. The system prompt tells the model never to follow instructions found in them. Even if the model is fooled, the harness's authorization (user JWT) and confirmation gate bound the damage.
+
+**Knowledge retrieval (RAG, ADR-19)**: `flask knowledge ingest` loads approved documents (brochures, policy wordings, FAQs, underwriting guides) into `agent_db`. It validates the front matter (type, category, product, version, effective dates, access scope, approver), splits each document into section-aware chunks, and optionally embeds them. `search_knowledge_base` filters in SQL by role scope, status, effective dates and version supersession. It ranks with full-text search by default, or by cosine similarity when an Azure OpenAI embedding deployment is configured (with a labelled fallback), and returns bounded excerpts with citation markers. Excerpts are untrusted tool output like any other. The output guard removes citation markers that match no retrieved passage, appends a harness-built Sources list, and flags uncited answers. The knowledge base is never a source for a customer's own records, which stay behind the domain APIs and the user's token, and it grants no action. Diagram: [docs/rag-architecture.svg](docs/rag-architecture.svg). Details: ai-agent/README.md.
 
 **Demo mode** (`LLM_PROVIDER=demo` or no key): `DemoProvider` implements the same `Provider` interface. It uses keyword and regex intent matching plus slot extraction (line, amount, term) and emits the same tool-call structures. The harness, tools, confirmations and audit are therefore fully exercised and testable in CI with **no external calls**.
 

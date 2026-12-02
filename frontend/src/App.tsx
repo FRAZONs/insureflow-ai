@@ -18,6 +18,7 @@ import { PoliciesPage, PolicyDetailPage } from './pages/client/PoliciesPage';
 import { ProductsPage } from './pages/client/ProductsPage';
 import { ProfilePage } from './pages/client/ProfilePage';
 import { QuotesPage } from './pages/client/QuotesPage';
+import { ChatPage } from './features/chat/ChatPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
         }
       >
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/assistant" element={<ChatPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/quotes" element={<QuotesPage />} />
@@ -62,6 +64,7 @@ export function App() {
         <Route path="claims/:id" element={<AdminClaimDetailPage />} />
         <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="users" element={<AdminUsersPage />} />
+        <Route path="assistant" element={<ChatPage />} />
       </Route>
 
       <Route

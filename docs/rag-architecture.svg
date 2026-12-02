@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 910" width="1280" height="910" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>InsureFlow AI: knowledge retrieval (RAG) architecture</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+    <style>
+      .t { font-size: 15px; font-weight: 600; fill: #1a202c; text-anchor: middle; }
+      .s { font-size: 12px; fill: #2d3748; text-anchor: middle; }
+      .lane { font-size: 13px; font-weight: 700; fill: #4a5568; letter-spacing: 0.06em; }
+      .lbl { font-size: 11.5px; fill: #4a5568; font-style: italic; }
+      .edge { stroke: #4a5568; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .ing { fill: #e8f1fb; stroke: #3b6fb6; stroke-width: 1.4; }
+      .db { fill: #fff4e0; stroke: #c58a1e; stroke-width: 1.6; }
+      .qry { fill: #eef7ee; stroke: #3c8a4a; stroke-width: 1.4; }
+      .sec { fill: #fdecea; stroke: #c0392b; stroke-width: 1.4; }
+      .sep { fill: #f4f4f6; stroke: #8a8f98; stroke-width: 1.2; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="910" fill="#ffffff"/>
+  <text x="640" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#1a202c">InsureFlow AI · Knowledge retrieval (RAG) architecture</text>
+
+  <!-- ============ Ingestion lane ============ -->
+  <rect x="30" y="66" width="1220" height="164" rx="10" fill="#f7faff" stroke="#c3d4ec" stroke-dasharray="5 4"/>
+  <text class="lane" x="44" y="88">INGESTION · flask knowledge ingest (operator, offline)</text>
+
+  <rect class="ing" x="60" y="108" width="200" height="100" rx="8"/>
+  <text class="t" x="160" y="134">Approved documents</text>
+  <text class="s" x="160" y="156">ai-agent/knowledge/</text>
+  <text class="s" x="160" y="173">*.md / *.txt + front matter</text>
+  <text class="s" x="160" y="190">(repo ships none)</text>
+
+  <rect class="sec" x="310" y="108" width="210" height="100" rx="8"/>
+  <text class="t" x="415" y="134">Validate (all files first)</text>
+  <text class="s" x="415" y="156">any error → nothing written</text>
+  <text class="s" x="415" y="173">scope: PUBLIC or STAFF only</text>
+  <text class="s" x="415" y="190">dates, version, approver</text>
+
+  <rect class="ing" x="570" y="108" width="190" height="100" rx="8"/>
+  <text class="t" x="665" y="134">Chunk</text>
+  <text class="s" x="665" y="156">by Markdown section</text>
+  <text class="s" x="665" y="173">≤ 1200 chars</text>
+  <text class="s" x="665" y="190">150-char overlap</text>
+
+  <rect class="ing" x="810" y="108" width="200" height="100" rx="8"/>
+  <text class="t" x="910" y="134">Embed (optional)</text>
+  <text class="s" x="910" y="156">Azure OpenAI deployment</text>
+  <text class="s" x="910" y="173">default: none → keyword</text>
+  <text class="s" x="910" y="190">vectors tagged by model</text>
+
+  <rect class="ing" x="1060" y="108" width="170" height="100" rx="8"/>
+  <text class="t" x="1145" y="134">Persist</text>
+  <text class="s" x="1145" y="156">one transaction / doc</text>
+  <text class="s" x="1145" y="173">versions immutable</text>
+  <text class="s" x="1145" y="190">re-runs are no-ops</text>
+
+  <path class="edge" d="M260,158 H308"/>
+  <path class="edge" d="M520,158 H568"/>
+  <path class="edge" d="M760,158 H808"/>
+  <path class="edge" d="M1010,158 H1058"/>
+
+  <!-- ============ Database ============ -->
+  <rect class="db" x="420" y="262" width="440" height="112" rx="10"/>
+  <text class="t" x="640" y="288">agent_db · PostgreSQL 16 (no extensions)</text>
+  <text class="s" x="640" y="310">knowledge_documents: doc_key, version, type, category,</text>
+  <text class="s" x="640" y="327">access_scope, effective_from / to, status, approved_by</text>
+  <text class="s" x="640" y="350">knowledge_chunks: heading, text,</text>
+  <text class="s" x="640" y="367">tsvector + GIN index, embedding (float32 bytes)</text>
+  <path class="edge" d="M1145,208 V318 H862"/>
+  <text class="lbl" x="1000" y="310">documents + chunks</text>
+
+  <!-- ============ Query lane ============ -->
+  <rect x="30" y="412" width="1220" height="330" rx="10" fill="#f7fcf7" stroke="#c4e0c8" stroke-dasharray="5 4"/>
+  <text class="lane" x="44" y="434">QUERY TIME · per chat message</text>
+
+  <rect class="qry" x="60" y="452" width="150" height="100" rx="8"/>
+  <text class="t" x="135" y="478">User / chat UI</text>
+  <text class="s" x="135" y="500">CLIENT, AGENT</text>
+  <text class="s" x="135" y="517">or ADMIN</text>
+  <text class="s" x="135" y="534">signed-in JWT</text>
+
+  <rect class="qry" x="260" y="452" width="200" height="100" rx="8"/>
+  <text class="t" x="360" y="478">Agent loop (harness)</text>
+  <text class="s" x="360" y="500">input guard, rate limit</text>
+  <text class="s" x="360" y="517">context + system prompt</text>
+  <text class="s" x="360" y="534">rules: cite, no live data</text>
+
+  <rect class="qry" x="510" y="452" width="200" height="100" rx="8"/>
+  <text class="t" x="610" y="478">Model provider</text>
+  <text class="s" x="610" y="500">Anthropic / Azure OpenAI</text>
+  <text class="s" x="610" y="517">or deterministic demo</text>
+  <text class="s" x="610" y="534">proposes a tool call</text>
+
+  <rect class="sec" x="760" y="452" width="220" height="100" rx="8"/>
+  <text class="t" x="870" y="478">Harness gate</text>
+  <text class="s" x="870" y="500">JSON-schema validation</text>
+  <text class="s" x="870" y="517">role permission (READ tier)</text>
+  <text class="s" x="870" y="534">audit → tool_audit</text>
+
+  <rect class="qry" x="1030" y="452" width="200" height="100" rx="8"/>
+  <text class="t" x="1130" y="478">search_knowledge_base</text>
+  <text class="s" x="1130" y="500">READ tool, all roles</text>
+  <text class="s" x="1130" y="517">top_k ≤ 6, query ≤ 300</text>
+  <text class="s" x="1130" y="534">no gateway call</text>
+
+  <path class="edge" d="M210,502 H258"/>
+  <path class="edge" d="M460,502 H508"/>
+  <path class="edge" d="M710,502 H758"/>
+  <path class="edge" d="M980,502 H1028"/>
+
+  <!-- DB to retriever -->
+  <path class="edge" d="M640,374 V394 H1005 V598"/>
+  <text class="lbl" x="1012" y="590">filtered SQL read</text>
+
+  <rect class="sec" x="880" y="600" width="350" height="122" rx="8"/>
+  <text class="t" x="1055" y="626">Retriever</text>
+  <text class="s" x="1055" y="648">1 · SQL filters: role scope, ACTIVE, in force today,</text>
+  <text class="s" x="1055" y="665">not superseded, optional category / doc_type</text>
+  <text class="s" x="1055" y="688">2 · rank: keyword (full-text, ≥ half the terms)</text>
+  <text class="s" x="1055" y="705">or semantic (cosine ≥ 0.35), labelled fallback</text>
+  <path class="edge" d="M1130,552 V598"/>
+
+  <rect class="sec" x="560" y="600" width="270" height="122" rx="8"/>
+  <text class="t" x="695" y="626">Untrusted tool result</text>
+  <text class="s" x="695" y="648">excerpts + [KB-xxxxxxxx] markers</text>
+  <text class="s" x="695" y="665">document, section, version, date</text>
+  <text class="s" x="695" y="688">wrapped in &lt;tool_result untrusted&gt;</text>
+  <text class="s" x="695" y="705">evidence: found / none</text>
+  <path class="edge" d="M880,661 H832"/>
+  <path class="edge" d="M700,600 V554"/>
+  <text class="lbl" x="708" y="584">back to model</text>
+
+  <rect class="sec" x="290" y="600" width="230" height="122" rx="8"/>
+  <text class="t" x="405" y="626">Output guard</text>
+  <text class="s" x="405" y="648">drops citations matching</text>
+  <text class="s" x="405" y="665">no retrieved passage</text>
+  <text class="s" x="405" y="688">appends harness-built Sources</text>
+  <text class="s" x="405" y="705">₹ figures must be grounded</text>
+  <path class="edge" d="M560,552 L470,598"/>
+  <text class="lbl" x="520" y="590" text-anchor="end">final answer</text>
+  <path class="edge" d="M290,661 H135 V554"/>
+  <text class="lbl" x="145" y="652">answer + Sources (SSE)</text>
+
+  <!-- ============ Separate customer-data path ============ -->
+  <rect class="sep" x="30" y="762" width="1220" height="110" rx="10" stroke-dasharray="6 4"/>
+  <text class="lane" x="44" y="786">SEPARATE PATH · customer-specific questions never use the knowledge base</text>
+
+  <rect class="qry" x="60" y="802" width="250" height="52" rx="8"/>
+  <text class="s" x="185" y="832" font-size="13">"My policy / claim / payment / account"</text>
+  <rect class="qry" x="355" y="802" width="270" height="52" rx="8"/>
+  <text class="s" x="490" y="832" font-size="13">Customer tools (CONFIRM for actions)</text>
+  <rect class="qry" x="670" y="802" width="250" height="52" rx="8"/>
+  <text class="s" x="795" y="832" font-size="13">API gateway with the user's own JWT</text>
+  <rect class="qry" x="965" y="802" width="265" height="52" rx="8"/>
+  <text class="s" x="1097" y="832" font-size="13">Domain services (policy, claims, billing)</text>
+  <path class="edge" d="M310,828 H353"/>
+  <path class="edge" d="M625,828 H668"/>
+  <path class="edge" d="M920,828 H963"/>
+
+  <!-- legend / footer -->
+  <rect class="sec" x="30" y="884" width="14" height="14" rx="3"/>
+  <text x="50" y="896" font-size="12" fill="#4a5568">security control</text>
+  <rect class="ing" x="160" y="884" width="14" height="14" rx="3"/>
+  <text x="180" y="896" font-size="12" fill="#4a5568">ingestion step</text>
+  <rect class="qry" x="285" y="884" width="14" height="14" rx="3"/>
+  <text x="305" y="896" font-size="12" fill="#4a5568">query-time component</text>
+  <text x="1250" y="896" font-size="12" fill="#4a5568" text-anchor="end">ADR-19 · default retrieval is keyword (full-text); semantic needs an Azure OpenAI embedding deployment</text>
+</svg>

@@ -1,0 +1,211 @@
+import { api, apiRaw, qs } from './client';
+import type { Money, Page } from './types';
+
+// ---- cards (built by the agent harness from tool results; the model never authors these) ------
+
+export interface ProductsCard {
+  type: 'products';
+  items: {
+    code: string;
+    name: string;
+    line: string;
+    description?: string;
+    min_sum_insured: Money;
+    max_sum_insured: Money;
+    term_options_years: number[];
+  }[];
+}
+export interface QuoteCard {
+  type: 'quote';
+  quote: {
+    id: string;
+    product_code: string;
+    sum_insured: Money;
+    term_years: number;
+    premium: Money;
+    decision: string;
+    decision_reasons?: string[];
+    breakdown?: { label?: string; value?: string; effect?: string }[];
+    valid_until?: string;
+  };
+}
+export interface ComparisonCard {
+  type: 'comparison';
+  options: { product_code: string; name?: string; premium: Money; decision: string; sum_insured?: Money }[];
+}
+export interface PoliciesCard {
+  type: 'policies';
+  items: {
+    id: string;
+    policy_number: string | null;
+    product_code: string;
+    status: string;
+    premium: Money;
+    sum_insured: Money;
+    end_date: string | null;
+  }[];
+}
+export interface ClaimCard {
+  type: 'claim';
+  claim: {
+    id: string;
+    claim_number: string;
+    status: string;
+    claimed_amount: Money;
+    approved_amount?: Money | null;
+    history?: { to_status: string; comment?: string | null; at?: string }[];
+  };
+}
+export interface PaymentsCard {
+  type: 'payments';
+  items: { id: string; amount: Money; status: string; paid_at: string | null }[];
+}
+export interface ProfileCard {
+  type: 'profile';
+  profile: { full_name: string; kyc_status: string; email?: string };
+}
+export interface ActionResultCard {
+  type: 'action_result';
+  title: string;
+  summary: string;
+  link?: { label: string; to: string } | null;
+}
+export type Card =
+  | ProductsCard
+  | QuoteCard
+  | ComparisonCard
+  | PoliciesCard
+  | ClaimCard
+  | PaymentsCard
+  | ProfileCard
+  | ActionResultCard;
+
+// ---- REST shapes -----------------------------------------------------------------------------
+
+export interface AgentInfo {
+  mode: 'demo' | 'live';
+  provider: string;
+  model: string | null;
+  suggested_prompts: string[];
+  tools: { name: string; tier: string }[];
+}
+export interface ConversationSummary {
+  id: string;
+  title: string | null;
+  updated_at: string;
+}
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  cards?: Card[];
+  disclaimer?: string | null;
+  created_at?: string;
+}
+export interface PendingAction {
+  action_id: string;
+  tool: string;
+  summary: string;
+  args?: Record<string, unknown>;
+  expires_at: string;
+}
+export interface ConversationDetail {
+  id: string;
+  title: string | null;
+  created_at: string;
+  messages: ChatMessage[];
+  pending_actions: PendingAction[];
+}
+export interface ConfirmResult {
+  status: 'EXECUTED' | 'FAILED';
+  summary: string;
+  cards: Card[];
+  link: { label: string; to: string } | null;
+  message: ChatMessage;
+}
+
+export const agentApi = {
+  info: () => api<AgentInfo>('/api/agent/info'),
+  conversations: (query: { page?: number; per_page?: number } = {}) =>
+    api<Page<ConversationSummary>>(`/api/agent/conversations${qs(query)}`),
+  createConversation: () => api<{ id: string }>('/api/agent/conversations', { method: 'POST', body: {} }),
+  conversation: (id: string) => api<ConversationDetail>(`/api/agent/conversations/${id}`),
+  deleteConversation: (id: string) => api<void>(`/api/agent/conversations/${id}`, { method: 'DELETE' }),
+  confirm: (actionId: string) => api<ConfirmResult>(`/api/agent/actions/${actionId}/confirm`, { method: 'POST', body: {} }),
+  reject: (actionId: string) => api<{ status: string }>(`/api/agent/actions/${actionId}/reject`, { method: 'POST', body: {} }),
+};
+
+// ---- streaming -------------------------------------------------------------------------------
+
+export interface ToolStatusEvent {
+  id: string;
+  tool: string;
+  label: string;
+  state: 'running' | 'done' | 'error';
+  summary?: string | null;
+}
+export type StreamEvent =
+  | { event: 'tool_status'; data: ToolStatusEvent }
+  | { event: 'confirmation_required'; data: PendingAction }
+  | { event: 'message'; data: ChatMessage }
+  | { event: 'error'; data: { code: string; message: string } }
+  | { event: 'done'; data: Record<string, never> };
+
+/**
+ * Splits a buffer of server-sent-event text into complete events plus the unfinished remainder.
+ * Chunks can end anywhere, so the remainder is carried into the next call.
+ */
+export function parseSseChunk(buffer: string): { events: StreamEvent[]; rest: string } {
+  const events: StreamEvent[] = [];
+  const blocks = buffer.split(/\r?\n\r?\n/);
+  const rest = blocks.pop() ?? '';
+  for (const block of blocks) {
+    let name = 'message';
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith(':')) continue; // comment / keep-alive
+      if (line.startsWith('event:')) name = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    if (data.length === 0) continue;
+    try {
+      events.push({ event: name, data: JSON.parse(data.join('\n')) } as StreamEvent);
+    } catch {
+      // Ignore a malformed event rather than breaking the whole stream.
+    }
+  }
+  return { events, rest };
+}
+
+/** Sends a message and yields the agent's events as they arrive. Throws ApiError for pre-stream failures. */
+export async function* streamMessage(
+  conversationId: string,
+  content: string,
+  signal?: AbortSignal,
+): AsyncGenerator<StreamEvent> {
+  const res = await apiRaw(`/api/agent/conversations/${conversationId}/messages`, {
+    method: 'POST',
+    body: { content },
+    headers: { Accept: 'text/event-stream' },
+    signal,
+  });
+  if (!res.body) return;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = parseSseChunk(buffer);
+      buffer = parsed.rest;
+      for (const ev of parsed.events) yield ev;
+    }
+    buffer += decoder.decode();
+    // A final event without a trailing blank line.
+    for (const ev of parseSseChunk(`${buffer}\n\n`).events) yield ev;
+  } finally {
+    reader.releaseLock();
+  }
+}

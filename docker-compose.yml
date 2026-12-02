@@ -187,6 +187,40 @@ services:
     command: ["flask", "worker"]
     healthcheck: { disable: true }
 
+  ai-agent:
+    <<: *api
+    image: insureflow/ai-agent:dev
+    build: { context: ., dockerfile: ai-agent/Dockerfile }
+    depends_on:
+      postgres:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      api-gateway:
+        condition: service_started
+    environment:
+      <<: *service-env
+      PORT: "5007"
+      DATABASE_URL: postgresql+psycopg://agent_svc:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
+      # The assistant calls the domain services ONLY through the gateway, with the user's own token.
+      GATEWAY_URL: http://api-gateway
+      # Leave the key empty to run the built-in demo assistant (no external calls).
+      LLM_PROVIDER: ${LLM_PROVIDER:-demo}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      HTTP_READ_TIMEOUT: ${AGENT_HTTP_READ_TIMEOUT:-45}
+      MAX_CHAT_LENGTH: "2000"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      # Knowledge retrieval: "none" = keyword (full-text) search; "azure_openai" = semantic (needs the deployment below).
+      RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-none}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-}
+    # Approved knowledge documents (read-only), ingested with: docker compose exec ai-agent flask knowledge ingest /knowledge
+    volumes:
+      - ./ai-agent/knowledge:/knowledge:ro
+    command: ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5007 --workers 2 --threads 8 --worker-class gthread --timeout 120 wsgi:app"]
+
   api-gateway:
     image: insureflow/api-gateway:dev
     build: { context: ., dockerfile: api-gateway/Dockerfile }

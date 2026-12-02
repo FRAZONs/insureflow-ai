@@ -45,7 +45,7 @@
 @layer components {
   /* ---------- Surfaces ---------- */
   .card {
-    @apply relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-5 shadow-glass backdrop-blur-xl transition duration-300;
+    @apply relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-5 shadow-glass transition-[transform,border-color] duration-300;
   }
   /* Cursor-following spotlight; --mx/--my are set by <Card>. */
   .card::before {
@@ -60,7 +60,7 @@
     @apply -translate-y-0.5 border-white/[0.16];
   }
   .glass {
-    @apply rounded-2xl border border-white/[0.08] bg-ink-900/60 shadow-glass backdrop-blur-2xl;
+    @apply rounded-2xl border border-white/[0.08] bg-ink-900/90 shadow-glass;
   }
 
   /* ---------- Forms ---------- */
