@@ -4,7 +4,8 @@ ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY libs/insureflow-common ./insureflow-common
 COPY services/claims-service/requirements.txt .
-RUN pip wheel --wheel-dir /wheels -r requirements.txt ./insureflow-common
+# [azure] extra: Azure Blob Storage SDK for STORAGE_BACKEND=azure_blob (ADR-20).
+RUN pip wheel --wheel-dir /wheels -r requirements.txt "./insureflow-common[azure]"
 
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \

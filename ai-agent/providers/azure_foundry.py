@@ -1,13 +1,41 @@
-"""AzureOpenAIProvider: chat completions with function tools. The ``openai`` SDK is imported lazily."""
+"""Azure AI Foundry adapter: chat completions with function tools (ADR-20).
+
+The chat model is a GPT model deployed in Foundry (``gpt-5-nano`` by default; the deployment name is
+configuration). Foundry serves it through the OpenAI-compatible ``/openai/v1`` route, so the standard ``openai``
+SDK is used with no ``api-version``. The SDK is imported lazily: demo mode and tests need no vendor SDK.
+"""
 
 from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlparse
 
 from .base import Provider, ProviderError, ProviderResponse, ToolCall
 
-API_VERSION = "2024-10-21"
+V1_PATH = "/openai/v1"
+TIMEOUT_SECONDS = 60.0  # reasoning models can take longer than classic chat models
+
+
+def foundry_base_url(endpoint: str) -> str:
+    """Normalise a Foundry resource endpoint to its ``/openai/v1/`` base URL.
+
+    Accepts ``https://<resource>.services.ai.azure.com``, ``https://<resource>.openai.azure.com``,
+    or either with ``/openai/v1`` already appended. Only HTTPS is allowed: the API key travels in a header.
+    """
+    url = (endpoint or "").strip().rstrip("/")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("AZURE_FOUNDRY_ENDPOINT must be an https:// URL")
+    if not url.endswith(V1_PATH):
+        url = url + V1_PATH
+    return url + "/"
+
+
+def make_client(endpoint: str, api_key: str) -> Any:
+    from openai import OpenAI  # lazy
+
+    return OpenAI(base_url=foundry_base_url(endpoint), api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=1)
 
 
 def to_openai_messages(system: str, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -36,25 +64,18 @@ def to_openai_messages(system: str, messages: list[dict[str, Any]]) -> list[dict
     return out
 
 
-class AzureOpenAIProvider(Provider):
-    name = "azure_openai"
+class AzureFoundryProvider(Provider):
+    name = "azure_foundry"
 
-    def __init__(self, endpoint: str, api_key: str, deployment: str, *, model: str | None = None, client: Any = None):
-        self.model = model or deployment
+    def __init__(self, endpoint: str, api_key: str, deployment: str, *, client: Any = None):
+        foundry_base_url(endpoint)  # fail fast on a non-HTTPS endpoint
+        self.model = deployment
         self.deployment = deployment
         self._endpoint, self._api_key, self._client = endpoint, api_key, client
 
     def _get_client(self) -> Any:
         if self._client is None:
-            from openai import AzureOpenAI  # lazy
-
-            self._client = AzureOpenAI(
-                azure_endpoint=self._endpoint,
-                api_key=self._api_key,
-                api_version=API_VERSION,
-                timeout=30.0,
-                max_retries=1,
-            )
+            self._client = make_client(self._endpoint, self._api_key)
         return self._client
 
     def complete(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ProviderResponse:
@@ -71,9 +92,9 @@ class AzureOpenAIProvider(Provider):
                 ]
                 or None,
             )
+            msg = resp.choices[0].message
         except Exception as exc:
             raise ProviderError(type(exc).__name__) from exc
-        msg = resp.choices[0].message
         calls = []
         for c in msg.tool_calls or []:
             try:
@@ -81,4 +102,6 @@ class AzureOpenAIProvider(Provider):
             except ValueError:
                 args = {"_unparseable": True}
             calls.append(ToolCall(id=c.id, name=c.function.name, args=args))
+        # Reasoning models may return their chain of thought separately (``reasoning_content``); it is
+        # deliberately ignored: only the final answer reaches the user and the output guard.
         return ProviderResponse(text=msg.content or "", tool_calls=calls)

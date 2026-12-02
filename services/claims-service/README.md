@@ -59,7 +59,7 @@ Worker (outbox relay + consumer): `flask --app wsgi worker` (needs `RABBITMQ_URL
 | `RABBITMQ_URL` / `EVENT_EXCHANGE` | worker only | none / `insureflow.events` |
 | `STORAGE_BACKEND` | | `local` (or `azure_blob`) |
 | `STORAGE_LOCAL_ROOT` | | `/data/uploads` (the image creates it writable for the `app` user; mount a volume here) |
-| `STORAGE_CONTAINER` / `AZURE_STORAGE_CONNECTION_STRING` | `azure_blob` only | `claim-documents` / none |
+| `STORAGE_CONTAINER` / `AZURE_STORAGE_CONNECTION_STRING` or `AZURE_STORAGE_ACCOUNT_URL` | `azure_blob` only | `claim-documents` / none. One of the two credentials is required (fail fast, ADR-20). |
 | `MAX_DOCUMENTS_PER_CLAIM` | | `10` |
 | `APP_ENV`, `LOG_LEVEL`, `ENABLE_API_DOCS` | | see skill.md §9 |
 

@@ -37,7 +37,8 @@ KYC lifecycle (FR-CUS-06): `NOT_STARTED → PENDING → VERIFIED | REJECTED`, `R
 | `IDENTITY_SERVICE_URL` | | `http://identity-service:5001` (agent checks + SERVICE token) |
 | `SERVICE_CLIENT_SECRET` | yes (for agent assignment) | must match `customer-service=<secret>` in identity's `SERVICE_CLIENTS` |
 | `HTTP_CONNECT_TIMEOUT` / `HTTP_READ_TIMEOUT` | | `2` / `5` |
-| `STORAGE_BACKEND` | | `local` (`azure_blob` needs `AZURE_STORAGE_CONNECTION_STRING`, `STORAGE_CONTAINER`, and the lib's `azure` extra) |
+| `STORAGE_BACKEND` | | `local` or `azure_blob` (ADR-20). `azure_blob` needs `AZURE_STORAGE_CONNECTION_STRING` (secret) or `AZURE_STORAGE_ACCOUNT_URL` (managed identity) and fails fast at startup without one. The image installs the lib's `azure` extra. |
+| `STORAGE_CONTAINER` | | `kyc-documents` (created on first upload if missing; private) |
 | `STORAGE_LOCAL_ROOT` | | `/data/uploads` (created and owned by the non-root `app` user in the image; mount a volume there) |
 | `APP_ENV`, `LOG_LEVEL`, `ENABLE_API_DOCS` | | `development`, `INFO`, on outside production |
 

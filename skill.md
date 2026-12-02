@@ -56,7 +56,7 @@ All functional and non-functional requirements live in REQUIREMENTS.md with IDs 
 | Tests | pytest, pytest-cov, schemathesis, responses (HTTP mocking) |
 | Lint/format | ruff (lint + format), mypy on `libs/` and `ai-agent/harness` |
 | Frontend | React 18, Vite, TypeScript, Tailwind CSS, React Router, TanStack Query, react-hook-form + zod, Recharts, Vitest + Testing Library, Playwright |
-| AI | Provider adapters: `anthropic` SDK, `openai` SDK (Azure OpenAI), `demo` (no deps) |
+| AI | Provider adapters: `azure_foundry` (gpt-5-nano in Azure AI Foundry via the `openai` SDK, ADR-20), `demo` (no deps) |
 | Infra | Docker, docker compose, Nginx, Kubernetes + Kustomize, GitHub Actions, Azure (AKS, ACR, Key Vault, PostgreSQL Flexible Server, Blob Storage) |
 
 **Adding a dependency** needs a one-line justification in the PR and in the service README's "Dependencies" section. Prefer the standard library and the existing stack.
@@ -206,11 +206,11 @@ Every service reads (and **fails fast at startup** when a required var is missin
 | `<PEER>_SERVICE_URL` | `POLICY_SERVICE_URL=http://policy-service:5003` | |
 | `HTTP_CONNECT_TIMEOUT` / `HTTP_READ_TIMEOUT` | `2` / `5` | seconds |
 | `RABBITMQ_URL` | `amqp://…` | secret, from M5 |
-| `STORAGE_BACKEND` | `local` / `azure_blob` | customer/claims only |
+| `STORAGE_BACKEND` / `AZURE_STORAGE_CONNECTION_STRING` / `AZURE_STORAGE_ACCOUNT_URL` / `STORAGE_CONTAINER` | `local` / `azure_blob` | customer/claims only; `azure_blob` needs the connection string (secret) or the account URL (managed identity) and fails fast without one (ADR-20) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | gateway |
 | `LOG_LEVEL` | `INFO` | |
-| `LLM_PROVIDER` / `LLM_MODEL` / `ANTHROPIC_API_KEY` / `AZURE_OPENAI_*` | `demo` | agent only; missing key means demo mode |
-| `RAG_EMBEDDING_PROVIDER` / `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` / `RAG_*` | `none` | agent only; `none` = full-text knowledge retrieval, `azure_openai` = semantic (ADR-19) |
+| `LLM_PROVIDER` / `AZURE_FOUNDRY_ENDPOINT` / `AZURE_FOUNDRY_API_KEY` / `AZURE_FOUNDRY_CHAT_DEPLOYMENT` | `demo` | agent only; `azure_foundry` = gpt-5-nano (ADR-20); any missing value means demo mode |
+| `RAG_EMBEDDING_PROVIDER` / `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT` / `RAG_*` | `none` | agent only; `none` = full-text knowledge retrieval, `azure_foundry` = semantic (ADR-19, ADR-20) |
 
 Templates live in `.env.example`. Real `.env` files are git-ignored. **Never** commit a real secret, even a "dev" one that resembles a real key format.
 

@@ -45,7 +45,7 @@
 
   <rect class="ing" x="810" y="108" width="200" height="100" rx="8"/>
   <text class="t" x="910" y="134">Embed (optional)</text>
-  <text class="s" x="910" y="156">Azure OpenAI deployment</text>
+  <text class="s" x="910" y="156">Azure Foundry embeddings</text>
   <text class="s" x="910" y="173">default: none → keyword</text>
   <text class="s" x="910" y="190">vectors tagged by model</text>
 
@@ -88,7 +88,7 @@
 
   <rect class="qry" x="510" y="452" width="200" height="100" rx="8"/>
   <text class="t" x="610" y="478">Model provider</text>
-  <text class="s" x="610" y="500">Anthropic / Azure OpenAI</text>
+  <text class="s" x="610" y="500">gpt-5-nano (Azure Foundry)</text>
   <text class="s" x="610" y="517">or deterministic demo</text>
   <text class="s" x="610" y="534">proposes a tool call</text>
 
@@ -165,5 +165,5 @@
   <text x="180" y="896" font-size="12" fill="#4a5568">ingestion step</text>
   <rect class="qry" x="285" y="884" width="14" height="14" rx="3"/>
   <text x="305" y="896" font-size="12" fill="#4a5568">query-time component</text>
-  <text x="1250" y="896" font-size="12" fill="#4a5568" text-anchor="end">ADR-19 · default retrieval is keyword (full-text); semantic needs an Azure OpenAI embedding deployment</text>
+  <text x="1250" y="896" font-size="12" fill="#4a5568" text-anchor="end">ADR-19 · default retrieval is keyword (full-text); semantic needs an Azure AI Foundry embedding deployment (ADR-20)</text>
 </svg>

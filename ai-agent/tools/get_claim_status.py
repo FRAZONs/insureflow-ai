@@ -79,14 +79,20 @@ def run(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
 
 SPEC = ToolSpec(
     name="get_claim_status",
-    description="Get the status of one claim by claim_id (UUID) or claim_number (e.g. CLM-2026-000123).",
+    description=(
+        "Get the status of one claim. Pass exactly one of claim_id (UUID) or claim_number (e.g. CLM-2026-000123)."
+    ),
+    # "Exactly one identifier" is expressed as min/maxProperties = 1 (with additionalProperties false and two
+    # properties this equals oneOf-required). OpenAI-compatible APIs, including Azure AI Foundry, reject a
+    # top-level oneOf/anyOf/allOf in function parameters (ADR-20).
     schema={
         "type": "object",
         "properties": {
             "claim_id": {"type": "string", "pattern": UUID_PATTERN},
             "claim_number": {"type": "string", "pattern": r"^[A-Za-z0-9-]{3,40}$"},
         },
-        "oneOf": [{"required": ["claim_id"]}, {"required": ["claim_number"]}],
+        "minProperties": 1,
+        "maxProperties": 1,
         "additionalProperties": False,
     },
     tier=READ,

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
 from .base import Provider, ProviderError, ProviderResponse, ToolCall
 from .demo import DemoProvider
+
+log = logging.getLogger(__name__)
 
 __all__ = ["DemoProvider", "Provider", "ProviderError", "ProviderResponse", "ToolCall", "get_provider"]
 
@@ -14,26 +17,15 @@ __all__ = ["DemoProvider", "Provider", "ProviderError", "ProviderResponse", "Too
 def get_provider(config: Mapping[str, Any]) -> tuple[Provider, str]:
     """Return ``(provider, mode)`` where mode is ``"live"`` or ``"demo"``."""
     choice = (config.get("LLM_PROVIDER") or "demo").strip().lower().replace("-", "_")
-    model = config.get("LLM_MODEL") or None
-    if choice == "anthropic" and config.get("ANTHROPIC_API_KEY"):
-        from .anthropic_provider import AnthropicProvider
+    endpoint = config.get("AZURE_FOUNDRY_ENDPOINT")
+    key = config.get("AZURE_FOUNDRY_API_KEY")
+    deployment = config.get("AZURE_FOUNDRY_CHAT_DEPLOYMENT")
+    if choice == "azure_foundry" and endpoint and key and deployment:
+        from .azure_foundry import AzureFoundryProvider
 
-        return AnthropicProvider(config["ANTHROPIC_API_KEY"], model), "live"
-    if (
-        choice == "azure_openai"
-        and config.get("AZURE_OPENAI_ENDPOINT")
-        and config.get("AZURE_OPENAI_API_KEY")
-        and config.get("AZURE_OPENAI_DEPLOYMENT")
-    ):
-        from .azure_openai_provider import AzureOpenAIProvider
-
-        return (
-            AzureOpenAIProvider(
-                config["AZURE_OPENAI_ENDPOINT"],
-                config["AZURE_OPENAI_API_KEY"],
-                config["AZURE_OPENAI_DEPLOYMENT"],
-                model=model,
-            ),
-            "live",
-        )
+        return AzureFoundryProvider(endpoint, key, deployment), "live"
+    if choice not in {"demo", "azure_foundry"}:
+        log.warning("unknown LLM_PROVIDER; running the demo assistant", extra={"provider": choice[:32]})
+    elif choice == "azure_foundry":
+        log.warning("LLM_PROVIDER=azure_foundry but endpoint, key or deployment is missing; running the demo assistant")
     return DemoProvider(), "demo"

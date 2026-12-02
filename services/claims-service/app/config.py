@@ -12,10 +12,11 @@ SERVICE_NAME = "claims-service"
 EXTRA: dict[str, Any] = {
     "POLICY_SERVICE_URL": "http://policy-service:5003",
     # Read by insureflow_common.storage.get_storage
-    "STORAGE_BACKEND": "local",
+    "STORAGE_BACKEND": "local",  # local | azure_blob
     "STORAGE_LOCAL_ROOT": "/data/uploads",
     "STORAGE_CONTAINER": "claim-documents",
     "AZURE_STORAGE_CONNECTION_STRING": None,
+    "AZURE_STORAGE_ACCOUNT_URL": None,  # managed identity (AKS) when no connection string
     "MAX_DOCUMENTS_PER_CLAIM": 10,
 }
 

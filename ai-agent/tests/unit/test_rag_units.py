@@ -16,7 +16,7 @@ from harness.context import card_note
 from harness.types import ToolContext
 from providers import DemoProvider
 from providers.base import ProviderError
-from providers.embeddings import AzureOpenAIEmbedder, check_vectors, get_embedder
+from providers.embeddings import AzureFoundryEmbedder, check_vectors, get_embedder
 from rag.chunking import chunk_text
 from rag.documents import DocumentError, content_hash, discover, parse_file, parse_text, scopes_for_role
 from rag.retriever import Passage, RetrievalResult, citation_for, min_matched
@@ -162,17 +162,22 @@ def test_get_embedder_selection():
     """RAG config: no provider / missing credentials / unknown provider -> lexical (None), never a crash."""
     assert get_embedder({}) is None
     assert get_embedder({"RAG_EMBEDDING_PROVIDER": "none"}) is None
-    assert get_embedder({"RAG_EMBEDDING_PROVIDER": "azure_openai", "AZURE_OPENAI_ENDPOINT": "https://x"}) is None
+    assert (
+        get_embedder(
+            {"RAG_EMBEDDING_PROVIDER": "azure_foundry", "AZURE_FOUNDRY_ENDPOINT": "https://x.services.ai.azure.com"}
+        )
+        is None
+    )
     assert get_embedder({"RAG_EMBEDDING_PROVIDER": "voyage"}) is None
     emb = get_embedder(
         {
-            "RAG_EMBEDDING_PROVIDER": "azure-openai",
-            "AZURE_OPENAI_ENDPOINT": "https://x",
-            "AZURE_OPENAI_API_KEY": "k",
-            "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "emb",
+            "RAG_EMBEDDING_PROVIDER": "azure-foundry",
+            "AZURE_FOUNDRY_ENDPOINT": "https://x.services.ai.azure.com",
+            "AZURE_FOUNDRY_API_KEY": "k",
+            "AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT": "emb",
         }
     )
-    assert isinstance(emb, AzureOpenAIEmbedder) and emb.model == "azure_openai:emb"
+    assert isinstance(emb, AzureFoundryEmbedder) and emb.model == "azure_foundry:emb"
 
 
 class _FakeEmbeddings:
@@ -191,12 +196,14 @@ class _FakeEmbeddings:
 
 def test_azure_embedder_batches_orders_and_wraps_errors():
     fake = _FakeEmbeddings()
-    emb = AzureOpenAIEmbedder("https://x", "k", "emb", client=SimpleNamespace(embeddings=fake))
+    emb = AzureFoundryEmbedder("https://x.services.ai.azure.com", "k", "emb", client=SimpleNamespace(embeddings=fake))
     texts = [("t" * (i + 1)) for i in range(20)]
     vectors = emb.embed(texts)
     assert [v[0] for v in vectors] == [float(i + 1) for i in range(20)]
     assert [len(c[1]) for c in fake.calls] == [16, 4] and fake.calls[0][0] == "emb"
-    failing = AzureOpenAIEmbedder("https://x", "k", "emb", client=SimpleNamespace(embeddings=_FakeEmbeddings(True)))
+    failing = AzureFoundryEmbedder(
+        "https://x.services.ai.azure.com", "k", "emb", client=SimpleNamespace(embeddings=_FakeEmbeddings(True))
+    )
     with pytest.raises(ProviderError, match="TimeoutError"):
         failing.embed(["a"])
 

@@ -45,13 +45,13 @@ When services call each other, they use timeouts, retries and circuit breakers. 
 
 So how do services stay in sync? Through **events on RabbitMQ**. When billing takes a payment, it publishes `payment.succeeded`, and policy activates the policy. We use a transactional outbox, so an event is never lost if a service crashes, and idempotent consumers, so a duplicate event never has a duplicate effect.
 
-Uploaded documents go to file storage, and audit tables are append-only: the database itself blocks edits."
+Uploaded documents go to file storage, a local volume or Azure Blob Storage, and audit tables are append-only: the database itself blocks edits."
 
 ## 5. The AI assistant (90 s)
 
 *[Point at the purple AI ASSISTANT band.]*
 
-"This is the heart of the design. The assistant is built as **model plus harness**. The model, whether that's Anthropic, Azure OpenAI or our built-in demo router, only ever *proposes*. A deterministic harness decides what actually happens.
+"This is the heart of the design. The assistant is built as **model plus harness**. The model, whether that's GPT-5 nano running in Azure AI Foundry or our built-in demo router, only ever *proposes*. A deterministic harness decides what actually happens.
 
 Walk across the seven steps. First, an **input guard**: you must be logged in, and there are rate and length limits. Then the **context**: system prompt, recent history, a token budget. Then the **model** proposes a tool call.
 
@@ -109,7 +109,7 @@ Thank you. Happy to take questions."
 "Ownership is enforced by credentials, not by convention. One service's bug or breach can't touch another's data, and each service can move to its own server later without code changes."
 
 **"Why keyword search instead of vector search for RAG?"**
-"Our Postgres image has no vector extension, and Anthropic has no embeddings API. Postgres full-text search needs no new infrastructure and is deterministic. Semantic search switches on by adding an Azure OpenAI embedding deployment, and pgvector is the documented path for a large corpus."
+"Our Postgres image has no vector extension, and a chat model like GPT-5 nano can't produce embeddings. Postgres full-text search needs no new infrastructure and is deterministic. Semantic search switches on by adding an embedding deployment in the same Azure AI Foundry resource, and pgvector is the documented path for a large corpus."
 
 **"Is this production-ready?"**
 "The application layer is built and tested end to end. Kubernetes, the full CI/CD pipeline and production hardening are the remaining milestones. That's what the grey boxes show."

@@ -1,8 +1,9 @@
 """Embedding adapters for knowledge retrieval. Optional: without one, retrieval is lexical (full-text).
 
-Only Azure OpenAI is supported: it is already an approved provider (ADR-14). Anthropic has no
-embeddings API, so an Anthropic chat deployment either adds an Azure OpenAI embedding deployment
-or runs lexical retrieval. The ``openai`` SDK is imported lazily.
+The supported provider is an embedding model deployed in Azure AI Foundry (for example
+``text-embedding-3-small``), reached through the same resource and ``/openai/v1`` route as the chat
+model (ADR-19, ADR-20). The chat model (gpt-5-nano) cannot produce embeddings. The ``openai`` SDK is
+imported lazily.
 """
 
 from __future__ import annotations
@@ -48,27 +49,22 @@ def check_vectors(vectors: Any, expected: int) -> list[list[float]]:
     return out
 
 
-class AzureOpenAIEmbedder(Embedder):
-    name = "azure_openai"
+class AzureFoundryEmbedder(Embedder):
+    name = "azure_foundry"
 
     def __init__(self, endpoint: str, api_key: str, deployment: str, *, client: Any = None):
-        from .azure_openai_provider import API_VERSION
+        from .azure_foundry import foundry_base_url
 
+        foundry_base_url(endpoint)  # fail fast on a non-HTTPS endpoint
         self.deployment = deployment
-        self.model = f"azure_openai:{deployment}"
-        self._endpoint, self._api_key, self._client, self._api_version = endpoint, api_key, client, API_VERSION
+        self.model = f"azure_foundry:{deployment}"
+        self._endpoint, self._api_key, self._client = endpoint, api_key, client
 
     def _get_client(self) -> Any:
         if self._client is None:
-            from openai import AzureOpenAI  # lazy
+            from .azure_foundry import make_client
 
-            self._client = AzureOpenAI(
-                azure_endpoint=self._endpoint,
-                api_key=self._api_key,
-                api_version=self._api_version,
-                timeout=30.0,
-                max_retries=1,
-            )
+            self._client = make_client(self._endpoint, self._api_key)
         return self._client
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -93,13 +89,13 @@ def get_embedder(config: Mapping[str, Any]) -> Embedder | None:
     choice = (config.get("RAG_EMBEDDING_PROVIDER") or "none").strip().lower().replace("-", "_")
     if choice in {"", "none"}:
         return None
-    if choice == "azure_openai":
-        endpoint = config.get("AZURE_OPENAI_ENDPOINT")
-        key = config.get("AZURE_OPENAI_API_KEY")
-        deployment = config.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
+    if choice == "azure_foundry":
+        endpoint = config.get("AZURE_FOUNDRY_ENDPOINT")
+        key = config.get("AZURE_FOUNDRY_API_KEY")
+        deployment = config.get("AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT")
         if endpoint and key and deployment:
-            return AzureOpenAIEmbedder(endpoint, key, deployment)
-        log.warning("RAG_EMBEDDING_PROVIDER=azure_openai but credentials are incomplete; using lexical retrieval")
+            return AzureFoundryEmbedder(endpoint, key, deployment)
+        log.warning("RAG_EMBEDDING_PROVIDER=azure_foundry but credentials are incomplete; using lexical retrieval")
         return None
     log.warning("unknown RAG_EMBEDDING_PROVIDER; using lexical retrieval", extra={"provider": choice[:32]})
     return None

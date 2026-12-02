@@ -151,8 +151,8 @@
 <circle cx="613" cy="577" r="9" fill="#6b4fbb"/>
 <text x="613" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
 <text x="661.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Model</text>
-<text x="661.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Anthropic, Azure</text>
-<text x="661.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">OpenAI or demo</text>
+<text x="661.5" y="598.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">gpt-5-nano (Azure</text>
+<text x="661.5" y="612.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Foundry) or demo</text>
 <rect x="730" y="562" width="125" height="100" rx="8" fill="#f1ecfb" stroke="#6b4fbb" stroke-width="1.4"/>
 <circle cx="744" cy="577" r="9" fill="#6b4fbb"/>
 <text x="744" y="581" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
@@ -207,7 +207,7 @@
 <circle cx="814.8" cy="737" r="9" fill="#2a8c8c"/>
 <text x="814.8" y="741" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
 <text x="874.3" y="741" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Embed (optional)</text>
-<text x="874.3" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Azure OpenAI;</text>
+<text x="874.3" y="758.0" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">Azure Foundry;</text>
 <text x="874.3" y="772.5" font-size="10.8" font-weight="400" fill="#2d3748" text-anchor="middle">default: keyword</text>
 <rect x="955.4" y="722" width="147" height="100" rx="8" fill="#e6f6f6" stroke="#2a8c8c" stroke-width="1.4"/>
 <circle cx="969.4" cy="737" r="9" fill="#2a8c8c"/>
@@ -241,8 +241,8 @@
 <rect x="1297" y="340" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
 <text x="1432.5" y="359" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">File storage</text>
 <text x="1432.5" y="376.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">KYC and claim documents</text>
-<text x="1432.5" y="390.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">local volume (dev)</text>
-<text x="1432.5" y="405.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Azure Blob Storage (prod)</text>
+<text x="1432.5" y="390.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">local volume (default)</text>
+<text x="1432.5" y="405.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">or Azure Blob Storage</text>
 <rect x="1297" y="428" width="271" height="80" rx="8" fill="#fff4e0" stroke="#c58a1e" stroke-width="1.4"/>
 <text x="1432.5" y="447" font-size="13" font-weight="700" fill="#1a202c" text-anchor="middle">Append-only audit</text>
 <text x="1432.5" y="464.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">audit_log per service</text>
@@ -253,11 +253,11 @@
 <text x="1299" y="552" font-size="14" font-weight="700" fill="#7b8190" text-anchor="start">EXTERNAL INTEGRATIONS</text>
 <rect x="1297" y="562" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
 <text x="1432.5" y="581" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">LLM provider (optional)</text>
-<text x="1432.5" y="598.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Anthropic or Azure OpenAI;</text>
+<text x="1432.5" y="598.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">gpt-5-nano in Azure AI Foundry;</text>
 <text x="1432.5" y="612.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">demo mode needs no API key</text>
 <rect x="1297" y="630" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
 <text x="1432.5" y="649" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Embeddings (optional)</text>
-<text x="1432.5" y="666.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Azure OpenAI deployment for</text>
+<text x="1432.5" y="666.0" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">Foundry embedding model for</text>
 <text x="1432.5" y="680.5" font-size="11" font-weight="400" fill="#2d3748" text-anchor="middle">semantic RAG; default keyword</text>
 <rect x="1297" y="698" width="271" height="62" rx="8" fill="#f3f4f6" stroke="#7b8190" stroke-width="1.4"/>
 <text x="1432.5" y="717" font-size="12.5" font-weight="700" fill="#1a202c" text-anchor="middle">Payment gateway</text>

@@ -42,6 +42,14 @@ def test_repair_loop_is_limited_to_two():
     assert t.record_invalid("other") is True
 
 
+def test_tool_schemas_are_accepted_by_openai_compatible_apis():
+    """ADR-20: Azure AI Foundry rejects function parameters with a top-level combinator, enum or const."""
+    forbidden = {"oneOf", "anyOf", "allOf", "enum", "const", "not"}
+    for spec in REG.all():
+        assert spec.schema.get("type") == "object", spec.name
+        assert not forbidden & set(spec.schema), spec.name
+
+
 def test_get_claim_status_requires_exactly_one_identifier():
     schema = REG.get("get_claim_status").schema
     assert validate_args(schema, {}) and validate_args(schema, {"claim_id": UID, "claim_number": "CLM-1"})
@@ -195,6 +203,44 @@ def test_paise_value_does_not_ground_a_rupee_figure():
 
 def test_user_typed_figures_may_be_echoed():
     assert guard.finalize("You asked about ₹7 lakh.", [], [], user_text="cover of 7 lakh rupees").modified is False
+
+
+def test_user_typed_bare_amounts_may_be_echoed_but_invented_ones_are_not():
+    """FR-AI-06: "10 lakh cover" (no ₹) grounds "₹10 lakh"; a premium the model invents is still removed."""
+    user = "health quote for 10 lakh cover, I am 30, budget 50k"
+    ok = guard.finalize("Here is a quote for your ₹10 lakh cover within ₹50,000.", [], [], user_text=user)
+    assert ok.modified is False and "₹10 lakh" in ok.text
+    bad = guard.finalize("Premium is ₹9,999 for ₹10 lakh cover.", [], [], user_text=user)
+    assert bad.modified and "₹9,999" not in bad.text and guard.REMOVED_FIGURE in bad.text
+
+
+def test_money_objects_reach_the_model_with_a_rupee_string():
+    """FR-AI-06: models misread paise as rupees; every INR money object also carries its rupee value."""
+    wrapped = wrap_tool_result(
+        "t",
+        {
+            "data": {
+                "cover": {"amount": 250_000_000, "currency": "INR"},
+                "fee": [{"amount": 123_450, "currency": "INR"}],
+            }
+        },
+    )
+    assert '"rupees":"25,00,000"' in wrapped and '"rupees":"1,234.50"' in wrapped
+    assert '"amount":250000000' in wrapped  # raw value kept; grounding still uses the raw tool data
+    assert '"rupees"' not in wrap_tool_result("t", {"amount": 5, "currency": "USD"})
+
+
+def test_ranges_share_their_unit_and_short_lakh_form():
+    """FR-AI-06: "₹10-50 lakh" (en dash) is 10 lakh to 50 lakh, not ₹10; "₹10L" is 10 lakh."""
+    from decimal import Decimal
+
+    assert guard.figures_in_text("₹10\u201350 lakh") == [Decimal("1000000.00"), Decimal("5000000.00")]
+    assert guard.figures_in_text("₹10 lakh to ₹1 crore") == [Decimal("1000000.00"), Decimal("10000000.00")]
+    assert guard.figures_in_text("₹10L") == [Decimal("1000000.00")]
+    source = [{"min_sum_insured": {"amount": 100_000_000, "currency": "INR"}}]  # ₹10 lakh in paise
+    source.append({"max_sum_insured": {"amount": 500_000_000, "currency": "INR"}})
+    assert guard.finalize("Cover ranges from ₹10\u201350 lakh.", [], source).modified is False
+    assert guard.finalize("Cover ranges from ₹10\u201360 lakh.", [], source).modified is True
 
 
 def test_ids_of_other_users_are_removed_but_known_ids_kept():

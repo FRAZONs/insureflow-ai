@@ -18,7 +18,8 @@ x-service-env: &service-env
   HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-2}
   HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-5}
   RABBITMQ_URL: amqp://${RABBITMQ_USER:-insureflow}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
-  STORAGE_BACKEND: local
+  # local = named volume; azure_blob = Azure Blob Storage (ADR-20). Only customer and claims store files.
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   STORAGE_LOCAL_ROOT: /data/uploads
 
 x-api: &api
@@ -100,6 +101,9 @@ services:
       DATABASE_URL: postgresql+psycopg://customer_svc:${CUSTOMER_DB_PASSWORD}@postgres:5432/customer_db
       SERVICE_CLIENT_ID: customer-service
       SERVICE_CLIENT_SECRET: ${CUSTOMER_SERVICE_CLIENT_SECRET}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_ACCOUNT_URL: ${AZURE_STORAGE_ACCOUNT_URL:-}
+      STORAGE_CONTAINER: ${KYC_STORAGE_CONTAINER:-kyc-documents}
     volumes:
       - customer-uploads:/data/uploads
     command: *serve
@@ -149,6 +153,9 @@ services:
       DATABASE_URL: postgresql+psycopg://claims_svc:${CLAIMS_DB_PASSWORD}@postgres:5432/claims_db
       SERVICE_CLIENT_ID: claims-service
       SERVICE_CLIENT_SECRET: ${CLAIMS_SERVICE_CLIENT_SECRET}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_STORAGE_ACCOUNT_URL: ${AZURE_STORAGE_ACCOUNT_URL:-}
+      STORAGE_CONTAINER: ${CLAIMS_STORAGE_CONTAINER:-claim-documents}
     volumes:
       - claims-uploads:/data/uploads
     command: *serve
@@ -204,18 +211,17 @@ services:
       DATABASE_URL: postgresql+psycopg://agent_svc:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
       # The assistant calls the domain services ONLY through the gateway, with the user's own token.
       GATEWAY_URL: http://api-gateway
-      # Leave the key empty to run the built-in demo assistant (no external calls).
+      # LLM (ADR-20): demo (offline, no external calls) or azure_foundry (gpt-5-nano in Azure AI Foundry).
+      # Missing Foundry settings fall back to the demo assistant.
       LLM_PROVIDER: ${LLM_PROVIDER:-demo}
-      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
       HTTP_READ_TIMEOUT: ${AGENT_HTTP_READ_TIMEOUT:-45}
       MAX_CHAT_LENGTH: "2000"
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
-      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
-      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
-      # Knowledge retrieval: "none" = keyword (full-text) search; "azure_openai" = semantic (needs the deployment below).
+      AZURE_FOUNDRY_ENDPOINT: ${AZURE_FOUNDRY_ENDPOINT:-}
+      AZURE_FOUNDRY_API_KEY: ${AZURE_FOUNDRY_API_KEY:-}
+      AZURE_FOUNDRY_CHAT_DEPLOYMENT: ${AZURE_FOUNDRY_CHAT_DEPLOYMENT:-}
+      # Knowledge retrieval: "none" = keyword (full-text) search; "azure_foundry" = semantic (needs the deployment below).
       RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-none}
-      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-}
+      AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT: ${AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT:-}
     # Approved knowledge documents (read-only), ingested with: docker compose exec ai-agent flask knowledge ingest /knowledge
     volumes:
       - ./ai-agent/knowledge:/knowledge:ro

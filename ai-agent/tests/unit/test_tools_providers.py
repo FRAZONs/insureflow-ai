@@ -10,8 +10,7 @@ import pytest
 from harness.registry import build_registry
 from harness.types import ExecResult, ToolContext
 from providers import DemoProvider, get_provider
-from providers.anthropic_provider import AnthropicProvider, to_anthropic_messages
-from providers.azure_openai_provider import AzureOpenAIProvider, to_openai_messages
+from providers.azure_foundry import AzureFoundryProvider, foundry_base_url, to_openai_messages
 from providers.base import ProviderError
 from providers.nlp import Slots, age_to_dob, parse_age, parse_amount, parse_date, parse_line, parse_smoker, parse_term
 from tests.helpers import POLICY_ID, PRODUCTS, QUOTE_ID, quote
@@ -651,25 +650,42 @@ def test_demo_error_and_role_paths():
 
 # ----------------------------------------------------------------------------- provider selection and adapters
 def test_provider_selection_falls_back_to_demo_without_keys():
-    """FR-AI-09."""
+    """FR-AI-09, ADR-20: only demo and azure_foundry exist; incomplete Foundry config runs demo mode."""
     assert get_provider({"LLM_PROVIDER": "demo"})[1] == "demo"
-    assert get_provider({"LLM_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": ""})[1] == "demo"
+    assert get_provider({"LLM_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "k"})[1] == "demo"
     assert (
-        get_provider({"LLM_PROVIDER": "azure_openai", "AZURE_OPENAI_ENDPOINT": "e", "AZURE_OPENAI_API_KEY": "k"})[1]
+        get_provider(
+            {
+                "LLM_PROVIDER": "azure_foundry",
+                "AZURE_FOUNDRY_ENDPOINT": "https://r.services.ai.azure.com",
+                "AZURE_FOUNDRY_API_KEY": "k",
+            }
+        )[1]
         == "demo"
     )
-    p, mode = get_provider({"LLM_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "k", "LLM_MODEL": "m1"})
-    assert (p.name, p.model, mode) == ("anthropic", "m1", "live")
     p, mode = get_provider(
         {
-            "LLM_PROVIDER": "azure-openai",
-            "AZURE_OPENAI_ENDPOINT": "e",
-            "AZURE_OPENAI_API_KEY": "k",
-            "AZURE_OPENAI_DEPLOYMENT": "dep",
+            "LLM_PROVIDER": "azure-foundry",
+            "AZURE_FOUNDRY_ENDPOINT": "https://r.services.ai.azure.com",
+            "AZURE_FOUNDRY_API_KEY": "k",
+            "AZURE_FOUNDRY_CHAT_DEPLOYMENT": "gpt-5-nano",
         }
     )
-    assert (p.name, p.model, mode) == ("azure_openai", "dep", "live")
+    assert (p.name, p.model, mode) == ("azure_foundry", "gpt-5-nano", "live")
 
+
+def test_foundry_base_url_normalisation_and_https_only():
+    """ADR-20: the v1 route is appended once; plain HTTP is refused (the key travels in a header)."""
+    assert foundry_base_url("https://r.services.ai.azure.com") == "https://r.services.ai.azure.com/openai/v1/"
+    assert foundry_base_url("https://r.openai.azure.com/openai/v1/") == "https://r.openai.azure.com/openai/v1/"
+    for bad in ("http://r.services.ai.azure.com", "", "r.services.ai.azure.com"):
+        with pytest.raises(ValueError):
+            foundry_base_url(bad)
+    with pytest.raises(ValueError):
+        AzureFoundryProvider("http://insecure", "k", "dep")
+
+
+E = "https://r.services.ai.azure.com"
 
 NEUTRAL = [
     {"role": "user", "content": "hi"},
@@ -685,36 +701,7 @@ NEUTRAL = [
 ]
 
 
-def test_anthropic_adapter_conversion_and_response():
-    out = to_anthropic_messages(NEUTRAL)
-    assert out[3]["content"][0] == {"type": "tool_use", "id": "t1", "name": "a", "input": {"x": 1}}
-    assert [b["tool_use_id"] for b in out[4]["content"]] == ["t1", "t2"] and len(out) == 5
-    sent = {}
-
-    class Msgs:
-        def create(self, **kw):
-            sent.update(kw)
-            return SimpleNamespace(
-                content=[
-                    SimpleNamespace(type="text", text="hi"),
-                    SimpleNamespace(type="tool_use", id="u1", name="a", input={"y": 2}),
-                ]
-            )
-
-    p = AnthropicProvider("k", None, client=SimpleNamespace(messages=Msgs()))
-    resp = p.complete("sys", NEUTRAL, [{"name": "a", "description": "d", "parameters": {"type": "object"}}])
-    assert resp.text == "hi" and resp.tool_calls[0].name == "a" and resp.tool_calls[0].args == {"y": 2}
-    assert sent["system"] == "sys" and sent["tools"][0]["input_schema"] == {"type": "object"} and p.model
-
-    class Boom:
-        def create(self, **kw):
-            raise RuntimeError("net")
-
-    with pytest.raises(ProviderError):
-        AnthropicProvider("k", client=SimpleNamespace(messages=Boom())).complete("s", NEUTRAL, [])
-
-
-def test_azure_adapter_conversion_and_response():
+def test_foundry_adapter_conversion_and_response():
     out = to_openai_messages("sys", NEUTRAL)
     assert (
         out[0] == {"role": "system", "content": "sys"}
@@ -736,18 +723,18 @@ def test_azure_adapter_conversion_and_response():
         def create(self, **kw):
             return completion(self.arg)
 
-    ok_p = AzureOpenAIProvider("e", "k", "dep", client=SimpleNamespace(chat=Chat('{"z": 3}')))
+    ok_p = AzureFoundryProvider(E, "k", "dep", client=SimpleNamespace(chat=Chat('{"z": 3}')))
     assert ok_p.complete("s", NEUTRAL, [{"name": "a", "description": "d", "parameters": {}}]).tool_calls[0].args == {
         "z": 3
     }
-    bad = AzureOpenAIProvider("e", "k", "dep", client=SimpleNamespace(chat=Chat("{nope")))
+    bad = AzureFoundryProvider(E, "k", "dep", client=SimpleNamespace(chat=Chat("{nope")))
     assert bad.complete("s", NEUTRAL, []).tool_calls[0].args == {"_unparseable": True}
 
     class Boom:
         completions = SimpleNamespace(create=lambda **kw: (_ for _ in ()).throw(RuntimeError("x")))
 
     with pytest.raises(ProviderError):
-        AzureOpenAIProvider("e", "k", "dep", client=SimpleNamespace(chat=Boom())).complete("s", NEUTRAL, [])
+        AzureFoundryProvider(E, "k", "dep", client=SimpleNamespace(chat=Boom())).complete("s", NEUTRAL, [])
 
 
 def test_application_accepts_the_quote_first_and_tolerates_already_accepted():

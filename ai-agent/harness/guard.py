@@ -20,16 +20,24 @@ UNCITED_NOTE = (
 )
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
-_UNIT = r"(lakhs?|lacs?|crores?|cr|k)"
+_UNIT = r"(lakhs?|lacs?|crores?|cr|k|l)"  # "l" as in "₹10L" (lakh)
 _CURRENCY_RE = re.compile(
     rf"(?:₹|\b(?:Rs\.?|INR))\s*({_NUM})(?:\s*{_UNIT}\b)?|({_NUM})(?:\s*{_UNIT})?\s*(?:rupees|INR)\b",
     re.IGNORECASE,
 )
+_CUR = r"(?:₹|\b(?:Rs\.?|INR))"
+# "₹10-50 lakh" (also en/em dash), "₹10 to 50 lakh", "₹10 lakh - ₹1 crore": a unit written once applies to both ends.
+_RANGE_RE = re.compile(
+    rf"{_CUR}\s*({_NUM})(?:\s*{_UNIT}\b)?\s*(?:-|\u2013|\u2014|to)\s*(?:{_CUR}\s*)?({_NUM})\s*{_UNIT}\b",
+    re.IGNORECASE,
+)
+# Bare amounts the user typed without a currency marker ("10 lakh cover", "50k").
+_BARE_RE = re.compile(rf"({_NUM})(?:\s*{_UNIT}\b)?", re.IGNORECASE)
 _NUMBER_RE = re.compile(_NUM)
 _UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 _CITATION_RE = re.compile(r"\[(KB-[0-9a-fA-F]{8})\]")
 _SPLIT_RE = re.compile(r"((?<=[.!?])\s+|\n+)")
-_MULT = {"lakh": 10**5, "lac": 10**5, "crore": 10**7, "cr": 10**7, "k": 10**3}
+_MULT = {"lakh": 10**5, "lac": 10**5, "l": 10**5, "crore": 10**7, "cr": 10**7, "k": 10**3}
 
 
 def _to_decimal(raw: str) -> Decimal | None:
@@ -45,8 +53,20 @@ def _mult(unit: str | None) -> int:
     return _MULT.get(unit.lower().rstrip("s"), 1)
 
 
+def _scaled(raw: str, unit: str | None) -> Decimal | None:
+    value = _to_decimal(raw)
+    return None if value is None else (value * _mult(unit)).quantize(Decimal("0.01"))
+
+
 def figures_in_text(text: str) -> list[Decimal]:
     out = []
+    for m in _RANGE_RE.finditer(text):
+        low_unit = m.group(2) or m.group(4)
+        for fig in (_scaled(m.group(1), low_unit), _scaled(m.group(3), m.group(4))):
+            if fig is not None:
+                out.append(fig)
+    # Mask ranges so their ends are not re-read without the shared unit.
+    text = _RANGE_RE.sub(lambda m: " " * len(m.group(0)), text)
     for m in _CURRENCY_RE.finditer(text):
         raw, unit = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
         value = _to_decimal(raw)
@@ -97,6 +117,16 @@ def collect_strings(obj: Any, into: set[str] | None = None) -> set[str]:
         for value in obj:
             collect_strings(value, into)
     return into
+
+
+def user_figures(text: str) -> set[Decimal]:
+    """Amounts the user typed this turn, with or without a currency marker; the model may echo them."""
+    allowed = set(figures_in_text(text))
+    for m in _BARE_RE.finditer(text):
+        for fig in (_scaled(m.group(1), m.group(2)), _scaled(m.group(1), None)):
+            if fig is not None:
+                allowed.add(fig)
+    return allowed
 
 
 @dataclass
@@ -185,8 +215,7 @@ def finalize(
     allowed: set[Decimal] = set()
     for source in grounding_sources:
         collect_numbers(source, allowed)
-    for fig in figures_in_text(user_text):
-        allowed.add(fig)
+    allowed |= user_figures(user_text)
     text, modified = ground_text(text, allowed)
     strings = collect_strings(grounding_sources)
     strings.add(user_sub.lower())

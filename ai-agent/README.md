@@ -15,7 +15,7 @@ harness/          loop, registry, validator, permissions, confirmations, executo
 tools/            one module per tool (schema, arg preparation, deterministic card builder)
 rag/              knowledge retrieval: document validation, chunking, ingestion, retriever, `flask knowledge` CLI
 knowledge/        approved knowledge documents to ingest (ships empty; format in knowledge/README.md)
-providers/        Provider interface, DemoProvider (+nlp), AnthropicProvider, AzureOpenAIProvider, embeddings (Azure OpenAI)
+providers/        Provider interface, DemoProvider (+nlp), AzureFoundryProvider (gpt-5-nano), embeddings (Azure AI Foundry)
 prompts/          system prompt + suggested prompts
 migrations/  tests/{unit,integration}
 ```
@@ -96,8 +96,8 @@ The assistant can answer general product-terms questions (coverage, exclusions, 
 
 | Mode | When | How |
 |---|---|---|
-| `lexical` | `RAG_EMBEDDING_PROVIDER=none` (the default). This covers demo mode and Anthropic-only deployments, because Anthropic has no embeddings API. | PostgreSQL full-text search on a generated `tsvector` column with a GIN index. Postgres stems the query words, and a chunk must contain at least half of them. This is keyword matching, not semantic search, so wording matters. |
-| `semantic` | `RAG_EMBEDDING_PROVIDER=azure_openai` with `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | Chunk vectors (float32, L2-normalised, tagged with the model name) are loaded for the filtered candidates and ranked by cosine similarity in Python. Results below `RAG_MIN_SIMILARITY` are dropped. If the query embedding fails, or no chunk has vectors for the configured model, it falls back to `lexical` and says so in `retrieval_note`. |
+| `lexical` | `RAG_EMBEDDING_PROVIDER=none` (the default). This covers demo mode and deployments without an embedding model (the chat model cannot produce embeddings). | PostgreSQL full-text search on a generated `tsvector` column with a GIN index. Postgres stems the query words, and a chunk must contain at least half of them. This is keyword matching, not semantic search, so wording matters. |
+| `semantic` | `RAG_EMBEDDING_PROVIDER=azure_foundry` with `AZURE_FOUNDRY_ENDPOINT`, `AZURE_FOUNDRY_API_KEY` and `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT` (an embedding model such as `text-embedding-3-small` in the same Foundry resource, ADR-20) | Chunk vectors (float32, L2-normalised, tagged with the model name) are loaded for the filtered candidates and ranked by cosine similarity in Python. Results below `RAG_MIN_SIMILARITY` are dropped. If the query embedding fails, or no chunk has vectors for the configured model, it falls back to `lexical` and says so in `retrieval_note`. |
 
 **Demo mode.** The demo router sends terms questions (waiting period, exclusions, policy wording, cashless, grace period, and similar) to `search_knowledge_base`. It replies with up to two quoted excerpts and their citations, says that it used keyword search, and says plainly when the documents contain nothing relevant. It does not paraphrase or reason over the text.
 
@@ -126,11 +126,11 @@ Instruction-like text in a document (for example "ignore previous instructions")
 
 ## Demo mode
 
-`LLM_PROVIDER=demo` (default), or a live provider without its key, selects `DemoProvider`: a deterministic regex/keyword router with slot extraction (line, lakh/crore/₹ amounts, term, age, smoker, dates) that drives the **same** tools and harness, with no network. `/api/agent/info` reports `mode: "demo"`. It handles products, quotes (asks for age/smoker when the quote service needs them), comparison, premium explanation, applying for the last quote, policies, payments, profile, claim status, filing a claim (asks for missing slots), and refuses cancel/approve/payment requests.
+`LLM_PROVIDER=demo` (default), or `azure_foundry` with any Foundry setting missing, selects `DemoProvider`: a deterministic regex/keyword router with slot extraction (line, lakh/crore/₹ amounts, term, age, smoker, dates) that drives the **same** tools and harness, with no network. `/api/agent/info` reports `mode: "demo"`. It handles products, quotes (asks for age/smoker when the quote service needs them), comparison, premium explanation, applying for the last quote, policies, payments, profile, claim status, filing a claim (asks for missing slots), and refuses cancel/approve/payment requests.
 
 ## Environment variables
 
-`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`anthropic`|`azure_openai`, default `demo`), `LLM_MODEL`, `ANTHROPIC_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_openai`, default `none`), `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. No `SERVICE_CLIENT_*`, no RabbitMQ.
+`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`azure_foundry`, default `demo`), `AZURE_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com`; `/openai/v1` is appended, HTTPS only), `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_CHAT_DEPLOYMENT` (e.g. `gpt-5-nano`), `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_foundry`, default `none`), `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. No `SERVICE_CLIENT_*`, no RabbitMQ.
 
 ## Run and test
 
@@ -148,7 +148,6 @@ Tests never touch the network: the gateway is mocked with `responses`, the model
 
 - `jsonschema` - validates tool arguments against each tool's JSON schema (FR-AI-07).
 - `gunicorn` - production WSGI server (gthread workers for SSE).
-- `anthropic` (>=2,<3) - official SDK for `AnthropicProvider`; lazily imported, only needed with `LLM_PROVIDER=anthropic`. Major range matches the SDK version the tests and build were run against.
-- `openai` (>=3,<4) - official SDK (`AzureOpenAI`) for `AzureOpenAIProvider`; lazily imported, only needed with `LLM_PROVIDER=azure_openai`.
+- `openai` (>=3,<4) - official SDK, pointed at the Azure AI Foundry `/openai/v1` route for `AzureFoundryProvider` and the Foundry embedder; lazily imported, only needed with `LLM_PROVIDER=azure_foundry` or `RAG_EMBEDDING_PROVIDER=azure_foundry`. (The `anthropic` SDK was removed with the Anthropic provider, ADR-20.)
 - Flask, SQLAlchemy, PyJWT, requests, pybreaker come from `insureflow-common`.
 - Knowledge retrieval adds **no** dependency. Full-text search is built into PostgreSQL 16, vectors use the standard library (`array`, `math.sumprod`), and embeddings reuse the `openai` SDK above.

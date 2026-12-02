@@ -3,7 +3,7 @@
 Two modes, always reported to the caller (never disguised):
 * ``semantic``: an embedding provider is configured; cosine similarity over chunk vectors of the same model.
 * ``lexical``: PostgreSQL full-text search (built in; no extension). Used when no embedder is configured
-  (demo mode, Anthropic-only deployments), or as a labelled fallback when the embedder fails or the index
+  (demo mode, no embedding deployment), or as a labelled fallback when the embedder fails or the index
   has no vectors for the current model.
 
 The filter SQL is static text with bound parameters only (skill.md §6); user input never becomes SQL.

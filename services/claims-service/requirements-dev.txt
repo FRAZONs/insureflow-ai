@@ -1,5 +1,5 @@
 -r requirements.txt
--e ../../libs/insureflow-common
+-e ../../libs/insureflow-common[azure]
 pytest>=8.3,<9
 pytest-cov>=6.0,<8
 responses>=0.25,<1

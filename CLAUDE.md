@@ -22,7 +22,7 @@ This file is loaded automatically at the start of every Claude Code session in t
 
 - Milestone: **M0 (Foundations)**, see docs/MILESTONES.md. Local gate run recorded in CHANGELOG.md (7 passed, 0 failed, 4 skipped); the "CI green on first push" criterion is still open (no commits or remote yet). All six services, the gateway, the frontend and the compose stack were built ahead of schedule and pass the end-to-end smoke test. The AI assistant (ai-agent, M8) is built and works in demo mode. Not built: Kubernetes (M9), full CI/CD (M10), production readiness (M11).
 - Approved: REQUIREMENTS.md, ARCHITECTURE.md, skill.md v0.1.0 (2026-12-01)
-- Resolved defaults: `AGENT` = human agent. ai-agent is a 7th, non-domain component with `agent_db`. `start_policy_application` tool added. LLM providers are Anthropic (default) and Azure OpenAI behind an adapter, plus demo mode. Snyk and Azure steps are reported as *skipped* until credentials exist.
+- Resolved defaults: `AGENT` = human agent. ai-agent is a 7th, non-domain component with `agent_db`. `start_policy_application` tool added. LLM provider is gpt-5-nano in Azure AI Foundry behind an adapter (ADR-20; Anthropic removed 2026-12-02), plus demo mode. Snyk and Azure steps are reported as *skipped* until credentials exist.
 
 ## Commands
 

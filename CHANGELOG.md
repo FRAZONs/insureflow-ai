@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **ADR-20: Azure AI Foundry and Azure Blob Storage.** The assistant's live LLM is gpt-5-nano deployed in Azure AI Foundry (`LLM_PROVIDER=azure_foundry`, `/openai/v1` route, HTTPS only). Semantic RAG uses a Foundry embedding deployment (`RAG_EMBEDDING_PROVIDER=azure_foundry`). The Anthropic provider, the `anthropic` SDK and `ANTHROPIC_API_KEY`/`LLM_MODEL` are removed, and `AZURE_OPENAI_*` is renamed `AZURE_FOUNDRY_*` (FR-AI-09).
+- `insureflow-common` 0.2.0: `AzureBlobStorage` creates its private container on first use, maps missing blobs to `FileNotFoundError` (404) and Azure failures to `DependencyUnavailable` (503), and supports managed identity via `AZURE_STORAGE_ACCOUNT_URL`. `STORAGE_BACKEND=azure_blob` without credentials fails fast at startup. The `azure` extra adds `azure-identity` (FR-CUS-04, FR-CLM-06).
+- ai-agent output guard: amounts the user typed without a currency sign ("10 lakh cover", "50k") may be echoed; ranges such as "₹10–50 lakh" apply the unit to both ends, and "₹10L" reads as 10 lakh. Invented figures are still removed (FR-AI-06).
+- ai-agent tool results: every INR money object sent to the model also carries a pre-formatted `rupees` string (amount stays in paise), and the system prompt tells the model to use it. gpt-5-nano was reading paise as rupees (100x too high), which the guard removed (FR-AI-06).
+- ai-agent `get_claim_status` schema: "exactly one identifier" is now `minProperties`/`maxProperties` = 1 instead of a top-level `oneOf`, which Azure AI Foundry rejects (FR-AI-07).
+- customer-service and claims-service images install `insureflow-common[azure]`. docker compose passes `STORAGE_BACKEND`, the Azure storage settings and the Foundry settings through from `.env`.
+
 ### Added
 
 - M0 foundations: `.gitignore`, `.gitattributes`, `.env.example`, CLAUDE.md, six subagents in `.claude/agents`, the `insureflow` skill, slash commands (`/validate`, `/new-service`, `/review-security`, `/implement-milestone`).

@@ -1,5 +1,5 @@
 # Repository tooling for the validation harness (python scripts/validate.py).
--e libs/insureflow-common
+-e libs/insureflow-common[azure]   # [azure]: Blob Storage SDK, exercised by the storage tests (ADR-20)
 ruff>=0.8,<1
 pytest>=8.3,<9
 pytest-cov>=6.0,<8

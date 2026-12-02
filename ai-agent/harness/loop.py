@@ -36,9 +36,28 @@ GIVE_UP_TEXT = (
 EMPTY_TEXT = "I'm sorry, I couldn't produce an answer for that. Please try rephrasing."
 
 
+def with_rupees(obj: Any) -> Any:
+    """Add a pre-formatted ``rupees`` string next to every INR money object (amount in paise).
+
+    Models misread paise as rupees (a 100x error the output guard then has to remove); giving them the
+    converted figure avoids it. The grounding check still uses the raw tool data, so nothing new is trusted.
+    """
+    from tools.common import inr
+
+    if isinstance(obj, dict):
+        out = {k: with_rupees(v) for k, v in obj.items()}
+        amount = obj.get("amount")
+        if obj.get("currency") == "INR" and isinstance(amount, int) and not isinstance(amount, bool):
+            out["rupees"] = inr(amount).lstrip("₹")
+        return out
+    if isinstance(obj, list | tuple):
+        return [with_rupees(v) for v in obj]
+    return obj
+
+
 def wrap_tool_result(tool: str, payload: dict[str, Any]) -> str:
     """Tool output is untrusted data: delimited, and unable to close its own delimiter."""
-    body = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/")
+    body = json.dumps(with_rupees(payload), ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/")
     return f'<tool_result untrusted="true" tool="{tool}">{body}</tool_result>'
 
 

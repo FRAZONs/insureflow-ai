@@ -14,6 +14,7 @@ EXTRA: dict[str, Any] = {
     "STORAGE_BACKEND": "local",  # local | azure_blob
     "STORAGE_LOCAL_ROOT": "/data/uploads",
     "AZURE_STORAGE_CONNECTION_STRING": None,
+    "AZURE_STORAGE_ACCOUNT_URL": None,  # managed identity (AKS) when no connection string
     "STORAGE_CONTAINER": "kyc-documents",
 }
 

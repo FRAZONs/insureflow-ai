@@ -12,21 +12,21 @@ SERVICE_NAME = "ai-agent"
 
 EXTRA: dict[str, Any] = {
     "GATEWAY_URL": "http://api-gateway",
+    # LLM (ADR-20): "demo" (offline, deterministic) or "azure_foundry" (gpt-5-nano deployed in Azure AI Foundry).
     "LLM_PROVIDER": "demo",
-    "LLM_MODEL": "",
-    "ANTHROPIC_API_KEY": "",
-    "AZURE_OPENAI_ENDPOINT": "",
-    "AZURE_OPENAI_API_KEY": "",
-    "AZURE_OPENAI_DEPLOYMENT": "",
+    "AZURE_FOUNDRY_ENDPOINT": "",  # https://<resource>.services.ai.azure.com
+    "AZURE_FOUNDRY_API_KEY": "",
+    "AZURE_FOUNDRY_CHAT_DEPLOYMENT": "",  # e.g. gpt-5-nano
     "AGENT_RATE_PER_MIN": 20,
     "AGENT_RATE_PER_DAY": 200,
     "AGENT_CONFIRM_TTL_SECONDS": 300,
     "AGENT_MAX_TOOL_STEPS": 6,
     "AGENT_CONVERSATION_TOKEN_BUDGET": 6000,
     "EXECUTOR_RETRY_BACKOFF": 0.2,
-    # Knowledge retrieval (RAG). "none" = lexical (Postgres full-text) retrieval only; "azure_openai" = semantic.
+    # Knowledge retrieval (RAG). "none" = lexical (Postgres full-text) retrieval only;
+    # "azure_foundry" = semantic, using an embedding deployment in the same Foundry resource.
     "RAG_EMBEDDING_PROVIDER": "none",
-    "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "",
+    "AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT": "",  # e.g. text-embedding-3-small
     "RAG_TOP_K": 4,
     "RAG_MIN_SIMILARITY": 0.35,
     "RAG_MAX_CANDIDATES": 5000,

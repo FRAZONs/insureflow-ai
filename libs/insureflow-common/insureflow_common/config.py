@@ -81,6 +81,13 @@ def base_config(
         missing = [k for k in must if not cfg.get(k)]
         if not (cfg.get("JWKS_URL") or cfg.get("JWT_PUBLIC_KEY")):
             missing.append("JWKS_URL or JWT_PUBLIC_KEY")
+        backend = cfg.get("STORAGE_BACKEND")
+        if backend not in (None, "local", "azure_blob"):
+            raise RuntimeError(f"{service}: STORAGE_BACKEND must be 'local' or 'azure_blob'")
+        if backend == "azure_blob" and not (
+            cfg.get("AZURE_STORAGE_CONNECTION_STRING") or cfg.get("AZURE_STORAGE_ACCOUNT_URL")
+        ):
+            missing.append("AZURE_STORAGE_CONNECTION_STRING or AZURE_STORAGE_ACCOUNT_URL")
         if missing:
             raise RuntimeError(f"{service}: missing required configuration: {', '.join(missing)}")
     return cfg
