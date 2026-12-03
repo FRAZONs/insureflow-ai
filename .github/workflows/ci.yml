@@ -57,7 +57,7 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -147,7 +147,7 @@ jobs:
       - name: Snyk skipped (no SNYK_TOKEN secret)
         if: env.SNYK_TOKEN == ''
         run: echo "::notice title=Snyk skipped::Add a SNYK_TOKEN repository secret to enable dependency scanning."
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: env.SNYK_TOKEN != ''
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -168,7 +168,7 @@ jobs:
     needs: [validate]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Generate throwaway secrets (.env)
