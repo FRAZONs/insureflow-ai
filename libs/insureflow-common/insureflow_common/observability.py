@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -65,6 +66,15 @@ def health_blueprint(db=None, extra_checks: dict[str, ReadinessCheck] | None = N
 
 
 def init_metrics(app: Flask) -> None:
+    """Request count and latency per endpoint, exposed on /metrics (internal only; the gateway blocks it).
+
+    Under gunicorn each worker process has its own counters. When ``PROMETHEUS_MULTIPROC_DIR`` is set
+    (docker compose sets it, and clears the directory before gunicorn starts), values are kept in files
+    there and /metrics sums every worker, so a scrape reflects the whole service, not one worker.
+    """
+    multiproc_dir = os.getenv("PROMETHEUS_MULTIPROC_DIR")
+    if multiproc_dir:
+        os.makedirs(multiproc_dir, exist_ok=True)
     registry = CollectorRegistry()
     requests_total = Counter(
         "http_requests_total", "HTTP requests", ["method", "endpoint", "status"], registry=registry
@@ -89,6 +99,12 @@ def init_metrics(app: Flask) -> None:
 
     @public
     def metrics():
+        if multiproc_dir:
+            from prometheus_client import multiprocess
+
+            combined = CollectorRegistry()
+            multiprocess.MultiProcessCollector(combined)
+            return Response(generate_latest(combined), mimetype=CONTENT_TYPE_LATEST)
         return Response(generate_latest(registry), mimetype=CONTENT_TYPE_LATEST)
 
     app.add_url_rule("/metrics", "metrics", metrics)

@@ -341,6 +341,28 @@ def check_k8s() -> tuple[str, str, str]:
     return PASS, f"{len(overlays)} overlays render", "\n".join(outputs)
 
 
+def component_check(component: Path, kind: str) -> tuple[str, str, str]:
+    """Run scripts/service_checks.py (migration round-trip or OpenAPI drift) inside a component directory."""
+    code, out = run([sys.executable, str(ROOT / "scripts" / "service_checks.py"), kind], cwd=component)
+    lines = [ln for ln in out.strip().splitlines() if ln.strip()]
+    summary = next((ln for ln in lines if not ln.startswith(("-", "+", "@", " "))), "no output")
+    return (PASS if code == 0 else FAIL), summary[:160], out
+
+
+def check_ai_agent_migrations() -> tuple[str, str, str]:
+    agent = ROOT / "ai-agent"
+    if not (agent / "migrations").is_dir():
+        return SKIP, "ai-agent has no migrations/ directory", ""
+    return component_check(agent, "migrations")
+
+
+def check_ai_agent_openapi() -> tuple[str, str, str]:
+    agent = ROOT / "ai-agent"
+    if not (agent / "agent.py").is_file():
+        return SKIP, "ai-agent not created yet", ""
+    return component_check(agent, "openapi")
+
+
 # --------------------------------------------------------------------------- service checks
 
 
@@ -369,13 +391,16 @@ def service_checks(service: Path) -> list[Check]:
     def migrations() -> tuple[str, str, str]:
         if not (service / "migrations").is_dir():
             return SKIP, "no migrations/ directory", ""
-        # Migration round-trip runs against the compose Postgres; wired up in M1.
-        return SKIP, "migration round-trip check not implemented until M1", ""
+        return component_check(service, "migrations")
+
+    def openapi() -> tuple[str, str, str]:
+        return component_check(service, "openapi")
 
     return [
         Check(f"{name}:structure", "service", structure, [name]),
         Check(f"{name}:tests", "service", tests, [name]),
         Check(f"{name}:migrations", "service", migrations, [name]),
+        Check(f"{name}:openapi", "service", openapi, [name]),
     ]
 
 
@@ -390,6 +415,8 @@ def build_checks() -> list[Check]:
         Check("lint", "project", check_lint),
         Check("harness-selftest", "project", check_harness_selftest),
         Check("ai-agent", "project", check_ai_agent),
+        Check("ai-agent:migrations", "project", check_ai_agent_migrations),
+        Check("ai-agent:openapi", "project", check_ai_agent_openapi),
         Check("compose", "project", check_compose),
         Check("frontend", "project", check_frontend),
         Check("k8s", "project", check_k8s),

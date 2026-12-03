@@ -10,10 +10,14 @@ RUN pip wheel --wheel-dir /wheels -r requirements.txt "./insureflow-common[azure
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     FLASK_APP=wsgi.py PORT=5005
+# Security updates for the base image's OS packages (Trivy gate, M10).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --home-dir /app --no-create-home app     && mkdir -p /data/uploads && chown app:app /data/uploads
 WORKDIR /app
 COPY --from=builder /wheels /wheels
-RUN pip install --no-index --find-links /wheels /wheels/*.whl && rm -rf /wheels
+# pip is not needed at runtime; removing it also removes its vendored urllib3/msgpack/pkg_resources (Trivy, M10).
+RUN pip install --no-index --find-links /wheels /wheels/*.whl && rm -rf /wheels \
+    && python -m pip uninstall -y pip
 COPY --chown=app:app services/claims-service/app ./app
 COPY --chown=app:app services/claims-service/migrations ./migrations
 COPY --chown=app:app services/claims-service/wsgi.py .

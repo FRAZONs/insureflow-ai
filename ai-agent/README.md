@@ -14,7 +14,7 @@ app/              Flask glue: config, extensions, models, schemas, store, routes
 harness/          loop, registry, validator, permissions, confirmations, executor, guard, audit, context, ratelimit, actions
 tools/            one module per tool (schema, arg preparation, deterministic card builder)
 rag/              knowledge retrieval: document validation, chunking, ingestion, retriever, `flask knowledge` CLI
-knowledge/        approved knowledge documents to ingest (ships empty; format in knowledge/README.md)
+knowledge/        knowledge documents to ingest; demo/ = synthetic demo set, never for production (knowledge/README.md)
 providers/        Provider interface, DemoProvider (+nlp), AzureFoundryProvider (gpt-5-nano), embeddings (Azure AI Foundry)
 prompts/          system prompt + suggested prompts
 migrations/  tests/{unit,integration}
@@ -106,7 +106,7 @@ The assistant can answer general product-terms questions (coverage, exclusions, 
 **Operating it.**
 
 ```bash
-# The folder ships empty: put approved .md/.txt files (format: knowledge/README.md) in ai-agent/knowledge/
+# knowledge/demo/ is a synthetic demo set (never ingest it in production); approved documents go in their own folder
 flask --app wsgi knowledge ingest knowledge/ --dry-run      # validate only, writes nothing
 flask --app wsgi knowledge ingest knowledge/                # exit code 1 if any document failed
 flask --app wsgi knowledge list                             # IN_FORCE / SCHEDULED / SUPERSEDED / EXPIRED / WITHDRAWN, vectors per model

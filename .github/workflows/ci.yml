@@ -1,11 +1,16 @@
-# Minimal CI for milestone M0: lint, secret scan, harness self-test and service tests.
-# The full pipeline (contract, migration, build, Snyk, Trivy, deploy) arrives in M10.
+# CI/CD pipeline (M10). Every push and pull request runs the full gate; pushes to main also publish
+# SHA-tagged images to GitHub Container Registry. Promotion to a release tag is release.yml (manual approval).
+#
+# Jobs: gitleaks | validate (lint, unit + integration on Postgres, migration round-trip, OpenAPI drift,
+# frontend) | images (build, Trivy, push on main) | dependencies (Snyk, when SNYK_TOKEN is set) |
+# e2e (full compose stack, smoke script, k6 load smoke).
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**", "fix/**", "chore/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,6 +19,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "22"
+  TRIVY_IMAGE: aquasec/trivy:0.58.1
+  K6_IMAGE: grafana/k6:0.54.0
+
 jobs:
   gitleaks:
     runs-on: ubuntu-latest
@@ -21,13 +32,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: gitleaks
+      - name: gitleaks (full history)
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-alpine
@@ -42,18 +54,136 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:55432/postgres
+      PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-      - name: Install tooling
+          cache-dependency-path: |
+            requirements-dev.txt
+            services/*/requirements*.txt
+            ai-agent/requirements*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Python tooling and component dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
-          for req in services/*-service/requirements-dev.txt; do
+          for req in services/*-service/requirements-dev.txt ai-agent/requirements-dev.txt; do
             (cd "$(dirname "$req")" && python -m pip install -r requirements-dev.txt)
           done
-      - name: Validation harness
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Validation harness (lint, tests, coverage, migrations, OpenAPI drift, frontend)
         run: python scripts/validate.py
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          - { name: identity-service, dockerfile: services/identity-service/Dockerfile }
+          - { name: customer-service, dockerfile: services/customer-service/Dockerfile }
+          - { name: policy-service, dockerfile: services/policy-service/Dockerfile }
+          - { name: quote-service, dockerfile: services/quote-service/Dockerfile }
+          - { name: claims-service, dockerfile: services/claims-service/Dockerfile }
+          - { name: billing-service, dockerfile: services/billing-service/Dockerfile }
+          - { name: ai-agent, dockerfile: ai-agent/Dockerfile }
+          - { name: api-gateway, dockerfile: api-gateway/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image names
+        id: names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "remote=ghcr.io/${owner}/insureflow/${{ matrix.component.name }}" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.component.dockerfile }}
+          pull: true
+          load: true
+          tags: local/${{ matrix.component.name }}:ci
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component.name }}
+      - name: Trivy (blocks on fixable HIGH/CRITICAL; documented exceptions go in .trivyignore)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" \
+            ${{ env.TRIVY_IMAGE }} image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /.trivyignore --exit-code 1 --no-progress local/${{ matrix.component.name }}:ci
+      - name: Push SHA-tagged image to GHCR (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for tag in "sha-${{ steps.names.outputs.short }}" main; do
+            docker tag local/${{ matrix.component.name }}:ci "${{ steps.names.outputs.remote }}:${tag}"
+            docker push "${{ steps.names.outputs.remote }}:${tag}"
+          done
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Snyk skipped (no SNYK_TOKEN secret)
+        if: env.SNYK_TOKEN == ''
+        run: echo "::notice title=Snyk skipped::Add a SNYK_TOKEN repository secret to enable dependency scanning."
+      - uses: actions/setup-python@v5
+        if: env.SNYK_TOKEN != ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v4
+        if: env.SNYK_TOKEN != ''
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Snyk test (high and critical block)
+        if: env.SNYK_TOKEN != ''
+        run: |
+          npm install -g snyk@1
+          (cd frontend && npm ci --no-audit --no-fund)
+          snyk test --all-projects --severity-threshold=high --detection-depth=4
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [validate]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Generate throwaway secrets (.env)
+        run: |
+          python -m pip install cryptography requests
+          python scripts/gen_keys.py
+      - name: Start the full stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Smoke test (register -> KYC -> quote -> pay -> claim -> settled)
+        run: python scripts/smoke.py --base-url http://localhost:8080
+      - name: k6 load smoke (p95 < 800 ms, errors < 1%)
+        run: docker run --rm -i --network host ${{ env.K6_IMAGE }} run -e BASE_URL=http://localhost:8080 - < loadtest/smoke-load.js
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Stop
+        if: always()
+        run: docker compose down -v

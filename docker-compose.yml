@@ -1,10 +1,11 @@
-# InsureFlow AI local stack.
+# InsureFlow AI stack. Local dev builds the images; a release pulls them (DEPLOYMENT.md):
+#   IMAGE_REGISTRY, IMAGE_TAG and COMPOSE_FILE set in the server's .env, then docker compose pull && docker compose up -d --no-build
 # Setup once:  python scripts/gen_keys.py          (creates/updates .env)
 # Run:         docker compose up -d --build         ->  http://localhost:8080
 # Admin login: BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD from .env
 
 x-service-env: &service-env
-  APP_ENV: development
+  APP_ENV: ${APP_ENV:-development}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   JWT_ISSUER: ${JWT_ISSUER:-insureflow-identity}
   JWT_AUDIENCE: ${JWT_AUDIENCE:-insureflow-api}
@@ -21,6 +22,8 @@ x-service-env: &service-env
   # local = named volume; azure_blob = Azure Blob Storage (ADR-20). Only customer and claims store files.
   STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   STORAGE_LOCAL_ROOT: /data/uploads
+  # Metrics from all gunicorn workers are summed on /metrics (insureflow_common.observability).
+  PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
 
 x-api: &api
   restart: unless-stopped
@@ -31,7 +34,7 @@ x-api: &api
       condition: service_healthy
 
 # Run migrations, then serve. $$ escapes compose interpolation.
-x-serve: &serve ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:$${PORT} --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+x-serve: &serve ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:$${PORT} --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
 
 services:
   postgres:
@@ -73,7 +76,7 @@ services:
       retries: 12
 
   identity-service:
-    image: insureflow/identity-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/identity-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/identity-service/Dockerfile }
     restart: unless-stopped
     depends_on:
@@ -89,11 +92,11 @@ services:
       SERVICE_CLIENTS: customer-service=${CUSTOMER_SERVICE_CLIENT_SECRET},policy-service=${POLICY_SERVICE_CLIENT_SECRET},quote-service=${QUOTE_SERVICE_CLIENT_SECRET},claims-service=${CLAIMS_SERVICE_CLIENT_SECRET},billing-service=${BILLING_SERVICE_CLIENT_SECRET}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
-    command: ["sh", "-c", "flask db upgrade --directory migrations && flask create-admin && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
+    command: ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && flask db upgrade --directory migrations && flask create-admin && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
 
   customer-service:
     <<: *api
-    image: insureflow/customer-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/customer-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/customer-service/Dockerfile }
     environment:
       <<: *service-env
@@ -110,7 +113,7 @@ services:
 
   policy-service:
     <<: *api
-    image: insureflow/policy-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/policy-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/policy-service/Dockerfile }
     environment: &policy-env
       <<: *service-env
@@ -121,7 +124,7 @@ services:
     command: *serve
 
   policy-worker:
-    image: insureflow/policy-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/policy-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/policy-service/Dockerfile }
     restart: unless-stopped
     depends_on:
@@ -133,7 +136,7 @@ services:
 
   quote-service:
     <<: *api
-    image: insureflow/quote-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/quote-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/quote-service/Dockerfile }
     environment:
       <<: *service-env
@@ -145,7 +148,7 @@ services:
 
   claims-service:
     <<: *api
-    image: insureflow/claims-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/claims-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/claims-service/Dockerfile }
     environment: &claims-env
       <<: *service-env
@@ -161,7 +164,7 @@ services:
     command: *serve
 
   claims-worker:
-    image: insureflow/claims-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/claims-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/claims-service/Dockerfile }
     restart: unless-stopped
     depends_on:
@@ -173,7 +176,7 @@ services:
 
   billing-service:
     <<: *api
-    image: insureflow/billing-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/billing-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/billing-service/Dockerfile }
     environment: &billing-env
       <<: *service-env
@@ -184,7 +187,7 @@ services:
     command: *serve
 
   billing-worker:
-    image: insureflow/billing-service:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/billing-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/billing-service/Dockerfile }
     restart: unless-stopped
     depends_on:
@@ -196,7 +199,7 @@ services:
 
   ai-agent:
     <<: *api
-    image: insureflow/ai-agent:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/ai-agent:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: ai-agent/Dockerfile }
     depends_on:
       postgres:
@@ -225,16 +228,16 @@ services:
     # Approved knowledge documents (read-only), ingested with: docker compose exec ai-agent flask knowledge ingest /knowledge
     volumes:
       - ./ai-agent/knowledge:/knowledge:ro
-    command: ["sh", "-c", "flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5007 --workers 2 --threads 8 --worker-class gthread --timeout 120 wsgi:app"]
+    command: ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5007 --workers 2 --threads 8 --worker-class gthread --timeout 120 wsgi:app"]
 
   api-gateway:
-    image: insureflow/api-gateway:dev
+    image: ${IMAGE_REGISTRY:-insureflow}/api-gateway:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: api-gateway/Dockerfile }
     restart: unless-stopped
     depends_on:
       - identity-service
     ports:
-      - "8080:80"
+      - "${GATEWAY_PORT:-8080}:80"
 
 volumes:
   pgdata:

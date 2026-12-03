@@ -1,0 +1,76 @@
+# Release (M10 CD): promote images that already passed CI on main to a version tag.
+# Nothing is rebuilt: the exact SHA-tagged images from ci.yml are re-tagged, so what was tested is what ships.
+# The job runs in the "production" environment; configure required reviewers for it in
+# Settings -> Environments so every release needs a manual approval (DEPLOYMENT.md).
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. v1.0.0"
+        required: true
+      sha:
+        description: "Commit on main to release (default: current main)"
+        required: false
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "${{ inputs.version }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like v1.2.3"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Resolve commit and check it passed CI on main
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha="${{ inputs.sha }}"; sha="${sha:-$(git rev-parse HEAD)}"; sha="$(git rev-parse "$sha")"
+          git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not on main"; exit 1; }
+          conclusion="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push" \
+            --jq '[.workflow_runs[] | select(.status=="completed")][0].conclusion')"
+          [ "$conclusion" = "success" ] || { echo "CI on main for $sha is '$conclusion', not success"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short=${sha::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Re-tag tested images as ${{ inputs.version }} and latest
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/insureflow"
+          for c in identity-service customer-service policy-service quote-service claims-service billing-service ai-agent api-gateway; do
+            docker buildx imagetools create \
+              -t "$registry/$c:${{ inputs.version }}" -t "$registry/$c:latest" \
+              "$registry/$c:sha-${{ steps.commit.outputs.short }}"
+          done
+      - name: Tag the commit and publish the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/insureflow"
+          cat > notes.md <<EOF
+          Commit: ${{ steps.commit.outputs.sha }}
+
+          Deploy (DEPLOYMENT.md section 4): on the server, back up, check out ${{ inputs.version }},
+          set IMAGE_REGISTRY=${registry} and IMAGE_TAG=${{ inputs.version }} in .env, then:
+
+              docker compose pull && docker compose up -d --no-build --wait
+
+          Images: ${registry}/<component>:${{ inputs.version }} for identity, customer, policy, quote, claims and
+          billing services, ai-agent and api-gateway.
+          EOF
+          gh release create "${{ inputs.version }}" --target "${{ steps.commit.outputs.sha }}" \
+            --title "InsureFlow AI ${{ inputs.version }}" --notes-file notes.md --generate-notes

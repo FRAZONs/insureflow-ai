@@ -1,0 +1,49 @@
+# Prometheus for the InsureFlow compose stack (M11). Scrapes on the internal compose network only:
+# the gateway blocks /metrics from outside, and Prometheus itself is bound to 127.0.0.1.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: insureflow-services
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - identity-service:5001
+          - customer-service:5002
+          - policy-service:5003
+          - quote-service:5004
+          - claims-service:5005
+          - billing-service:5006
+          - ai-agent:5007
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: service
+
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: rabbitmq-node
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

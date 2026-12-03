@@ -3,9 +3,17 @@
 This folder holds the **approved** insurance reference documents that the assistant may quote through the
 `search_knowledge_base` tool: product brochures, policy wordings, FAQs and underwriting guides.
 
-It is intentionally empty. The repository ships no insurance content: put only documents that your
-compliance or product owner has approved here (or in any other folder you pass to the ingest command).
-This README is skipped by ingestion.
+`demo/` holds a **synthetic demo knowledge base** (10 documents, added 2026-12-03 at the user's request):
+policy wordings for Health Silver (two versions, to show supersession), Health Gold and Car Comprehensive,
+brochures for term life, two-wheeler and travel, a claims FAQ, a buying/paying/cancelling FAQ and a
+STAFF-only underwriting guide. Every file says it is synthetic, has `approved_by: synthetic-demo-content`,
+and matches the seeded product catalogue and the platform's real rules (free-look 15 days, ₹500 cancellation
+fee, 30-day quote validity, REFER above ₹50 lakh or for smokers over 50, claim statuses). Other figures in
+them (room-rent caps, deductibles, depreciation) are illustrative only.
+
+**Never ingest `demo/` in production.** Put only documents that your compliance or product owner has
+approved in a separate folder and ingest that folder; withdraw the demo documents with
+`flask knowledge withdraw <doc_key>` if they were loaded. This README is skipped by ingestion.
 
 ## Rules
 
@@ -49,7 +57,8 @@ flask --app wsgi knowledge list
 flask --app wsgi knowledge withdraw health-silver-wording [--version 2026.1]
 
 # compose (this folder is mounted read-only at /knowledge)
-docker compose exec ai-agent flask knowledge ingest /knowledge
+docker compose exec ai-agent flask knowledge ingest /knowledge/demo    # the synthetic demo set
+# Git Bash on Windows rewrites /knowledge into a Windows path: prefix the command with MSYS_NO_PATHCONV=1
 ```
 
 See `ai-agent/README.md` ("Knowledge retrieval") for how retrieval works.

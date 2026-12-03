@@ -1,0 +1,38 @@
+# Weekly dependency updates (M10). Each pull request goes through the full CI gate.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories:
+      - "/"
+      - "/libs/insureflow-common"
+      - "/services/identity-service"
+      - "/services/customer-service"
+      - "/services/policy-service"
+      - "/services/quote-service"
+      - "/services/claims-service"
+      - "/services/billing-service"
+      - "/ai-agent"
+    schedule: { interval: weekly }
+    groups:
+      python-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule: { interval: weekly }
+    groups:
+      npm-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directories:
+      - "/services/identity-service"
+      - "/services/customer-service"
+      - "/services/policy-service"
+      - "/services/quote-service"
+      - "/services/claims-service"
+      - "/services/billing-service"
+      - "/ai-agent"
+      - "/api-gateway"
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }

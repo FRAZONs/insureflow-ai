@@ -87,6 +87,9 @@ def collect_numbers(obj: Any, into: set[Decimal] | None = None) -> set[Decimal]:
             value = _to_decimal(m.group(0))
             if value is not None:
                 into.add(value.quantize(Decimal("0.01")))
+        # Currency figures written with a unit in tool text ("₹50 lakh" in a knowledge excerpt) count at
+        # their scaled value, the same way the model's answer is read.
+        into.update(figures_in_text(obj))
     elif isinstance(obj, dict):
         if (
             "amount" in obj

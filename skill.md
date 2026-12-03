@@ -286,7 +286,9 @@ Coverage gate: **≥ 80% lines** on `app/domain` and `app/services` per service.
 - **Cross-cutting changes** (API contracts, event schemas, `libs/insureflow-common`, env var names) need: (1) a proposal with impact, (2) approval, (3) updates to ARCHITECTURE.md and skill.md in the same change set, (4) a version bump of the shared lib.
 - Do not change a technology, a service boundary or a DB ownership rule without an ADR.
 
-## 16. Deployment instructions (summary; full detail in DEPLOYMENT.md from M9)
+## 16. Deployment instructions (summary; full detail in DEPLOYMENT.md)
+
+> **Current (ADR-21):** servers run the docker compose stack with released GHCR images; see DEPLOYMENT.md for setup, release, rollback, backups and monitoring. The Minikube/AKS commands below apply only once M9 is built.
 
 ```bash
 # Local

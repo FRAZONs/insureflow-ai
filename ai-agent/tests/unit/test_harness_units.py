@@ -214,6 +214,15 @@ def test_user_typed_bare_amounts_may_be_echoed_but_invented_ones_are_not():
     assert bad.modified and "₹9,999" not in bad.text and guard.REMOVED_FIGURE in bad.text
 
 
+def test_figures_with_units_in_knowledge_excerpts_ground_the_answer():
+    """FR-AI-06: "₹50 lakh" quoted from a retrieved excerpt is grounded; a figure the excerpt lacks is not."""
+    source = {"data": {"passages": [{"excerpt": "REFER for a sum insured above ₹50 lakh and smokers older than 50."}]}}
+    ok = guard.finalize("Applications above ₹50 lakh are referred.", [], [source])
+    assert ok.modified is False and "₹50 lakh" in ok.text
+    bad = guard.finalize("Applications above ₹75 lakh are referred.", [], [source])
+    assert bad.modified and "₹75 lakh" not in bad.text
+
+
 def test_money_objects_reach_the_model_with_a_rupee_string():
     """FR-AI-06: models misread paise as rupees; every INR money object also carries its rupee value."""
     wrapped = wrap_tool_result(

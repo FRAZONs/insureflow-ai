@@ -4,7 +4,7 @@ An insurance management platform: six Flask microservices (identity, customer, p
 
 ![InsureFlow AI system architecture](docs/system-architecture.svg)
 
-> Status: milestone **M0 (Foundations)**. Only `identity-service` and the shared library exist so far. See [docs/MILESTONES.md](docs/MILESTONES.md).
+> Status: all six services, the gateway, the frontend and the AI assistant are built (M1–M8), with CI/CD and production readiness on docker compose (M10, M11; ADR-21). Kubernetes (M9) is skipped. See [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Documents
 
@@ -17,6 +17,8 @@ An insurance management platform: six Flask microservices (identity, customer, p
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Delivery plan and verification gates |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Local setup and daily workflow |
 | [TESTING.md](TESTING.md) | Test layers, the validation harness, the test database |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Servers, releases, rollback, backups, monitoring and alerts |
+| [docs/runbooks](docs/runbooks) | What to do when an alert fires |
 | [CHANGELOG.md](CHANGELOG.md) | Changes and recorded gate results |
 | [CLAUDE.md](CLAUDE.md) | Ground rules for AI-assisted work in this repo |
 

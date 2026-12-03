@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: insureflow
+    folder: InsureFlow
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

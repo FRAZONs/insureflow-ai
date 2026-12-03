@@ -40,3 +40,6 @@ Thumbs.db
 
 # --- Claude Code local overrides ---
 .claude/settings.local.json
+
+# Database and upload backups hold personal data (scripts/backup.py)
+backups/

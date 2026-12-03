@@ -1,0 +1,45 @@
+# Production / staging override for a docker compose deployment of released images (DEPLOYMENT.md).
+#
+#   On the server, .env sets IMAGE_REGISTRY=ghcr.io/frazons/insureflow, IMAGE_TAG=v1.2.0 and
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.monitoring.yml, then:
+#     docker compose pull && docker compose up -d --no-build --wait
+#
+# Differences from local dev: APP_ENV=production (no Swagger UI), always restart, rotated logs,
+# no host port for the RabbitMQ UI, and resource limits so one service cannot starve the host.
+
+x-prod: &prod
+  restart: always
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-prod-app: &prod-app
+  <<: *prod
+  deploy:
+    resources:
+      limits: { cpus: "1.0", memory: 512M }
+
+services:
+  postgres:
+    <<: *prod
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2G }
+  rabbitmq:
+    <<: *prod
+    ports: !reset []
+  identity-service: *prod-app
+  customer-service: *prod-app
+  policy-service: *prod-app
+  policy-worker: *prod-app
+  quote-service: *prod-app
+  claims-service: *prod-app
+  claims-worker: *prod-app
+  billing-service: *prod-app
+  billing-worker: *prod-app
+  ai-agent: *prod-app
+  api-gateway:
+    <<: *prod
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }

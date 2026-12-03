@@ -1,0 +1,13 @@
+# Alertmanager (M11). Alerts are grouped and visible at http://127.0.0.1:9093.
+# No notification channel is configured by default, because that needs a secret (SMTP password,
+# Slack/Teams webhook). To add one, see DEPLOYMENT.md "Alert notifications"; keep the secret in .env,
+# never in this file.
+route:
+  receiver: default
+  group_by: [alertname, service, queue]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default

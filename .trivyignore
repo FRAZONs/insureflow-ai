@@ -1,0 +1,3 @@
+# Documented exceptions to the Trivy gate (skill.md §11: high/critical findings block merge unless
+# there is a documented exception). One CVE ID per line, each with a reason, an owner and a review date.
+# There are no exceptions today: all eight images scan clean for fixable HIGH/CRITICAL (2026-12-02).
