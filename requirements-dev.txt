@@ -4,4 +4,4 @@ ruff>=0.8,<1
 pytest>=8.3,<9
 pytest-cov>=6.0,<8
 responses>=0.25,<1
-argon2-cffi>=23.1,<26
+argon2-cffi>=25.1.0,<26
