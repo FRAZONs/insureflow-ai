@@ -8,7 +8,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Nginx serving the SPA and proxying /api.
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 # Security updates for the base image's packages (Trivy gate, M10).
 RUN apk upgrade --no-cache
 RUN rm /etc/nginx/conf.d/default.conf
