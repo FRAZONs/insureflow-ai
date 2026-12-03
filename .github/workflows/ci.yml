@@ -29,7 +29,7 @@ jobs:
   gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: gitleaks (full history)
@@ -56,7 +56,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:55432/postgres
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -102,7 +102,7 @@ jobs:
           - { name: ai-agent, dockerfile: ai-agent/Dockerfile }
           - { name: api-gateway, dockerfile: api-gateway/Dockerfile }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Image names
         id: names
         run: |
@@ -143,7 +143,7 @@ jobs:
     env:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Snyk skipped (no SNYK_TOKEN secret)
         if: env.SNYK_TOKEN == ''
         run: echo "::notice title=Snyk skipped::Add a SNYK_TOKEN repository secret to enable dependency scanning."
@@ -167,7 +167,7 @@ jobs:
     timeout-minutes: 40
     needs: [validate]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
