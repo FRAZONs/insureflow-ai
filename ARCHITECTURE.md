@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** 2026-12-01; amended since by ADR-19 to ADR-22 |
+| Status | **Approved** 2026-12-01; amended since by ADR-19 to ADR-23 |
 | Version | 1.0.0 (release v1.0.0) |
 | Last updated | 2026-12-03 |
 | Related | [REQUIREMENTS.md](REQUIREMENTS.md), [skill.md](skill.md), [docs/MILESTONES.md](docs/MILESTONES.md) |
@@ -89,6 +89,7 @@ Each row is a decision with the reason behind it. Changing one needs a new ADR e
 ---
 
 | ADR-22 | **Advisory AI claim review with a narrow ai-agent service identity** (decided 2026-12-03; the user chose automatic review on submission). claims-service writes `claim.submitted`, `claim.updated` and `claim.document_uploaded` to its outbox. A new process, **`ai-agent-worker`** (same image as ai-agent, `flask claim-review worker`), consumes them on `ai-agent.events`, debounces them per claim in `claim_review_requests`, and reads two new claims-service endpoints with the **`ai-agent` SERVICE identity**: `GET /internal/claims/{id}/review-bundle` and `GET /internal/claims/{id}/documents/{doc_id}/content`, which reject every other service. It sends the documents to gpt-5-nano (PDF as `file` parts, images as `image_url` parts), validates the JSON answer, applies rule overrides and appends a `claim_reviews` row (append-only). ADMIN reads it at `GET /api/agent/claim-reviews/{claim_id}` and can queue `POST .../rerun`. The admin still decides through `PUT /api/claims/{id}/status`. | The user asked for an AI that reviews a claim's documents after submission and shows accept or reject, with the final decision left to the admin. Reading other customers' documents cannot use the user's token (ADR-14's delegated authority), so a service identity is needed. It is kept narrow: only the worker process holds the secret (the chat API has none), only two read-only endpoints accept it, the bundle carries no customer identity, and nothing it can call changes a claim. claims-service still owns eligibility and recomputes it for the bundle. The bundle and documents are fetched at review time, so `agent_db` stores the advice and its evidence references, never the documents. | Review on admin request only (user preferred automatic). Run the review inside claims-service (an LLM dependency and prompt logic in a domain service, against ADR-14's single AI component). Give the chat assistant ADMIN tools that read documents (mixes user-delegated chat with a service identity). Let the AI set `UNDER_REVIEW` or decide low-value claims automatically (rejected: the admin must decide). |
+| ADR-23 | **Advisory AI KYC check with the same narrow ai-agent identity** (decided 2026-12-03; the user chose "AI + rules, advisory"). customer-service gains an outbox and a worker (`customer-worker`, `flask worker`) and writes `kyc.document_uploaded` `{customer_id, document_id, doc_type}`. `ai-agent-worker` consumes it on `ai-agent.events`, debounces per customer in `kyc_review_requests`, and reads two new customer-service endpoints with the `ai-agent` SERVICE identity: `GET /internal/customers/{id}/kyc-bundle` (name, date of birth, KYC status, address, document list with masked numbers only: no gender, contact, income or smoker data) and `GET /internal/customers/{id}/documents/{doc_id}/content`; every other service gets 403. The model reports per document whether the type, name, date of birth and address match, the last 4 characters of the number, the expiry date and signs of editing. Deterministic rules then decide what may be advised: `VERIFY` needs one identity document that fully matches (including the last 4 characters of the number entered at upload, checked with the Verhoeff digit for Aadhaar), `REJECT` needs a cited contradiction, otherwise `INSUFFICIENT_EVIDENCE`. Results go to append-only `kyc_reviews`; ADMIN reads `GET /api/agent/kyc-reviews/{customer_id}` and can queue `POST .../rerun`. The admin still decides through `PUT /api/customers/{id}/kyc`. Approved KYC guidelines come from the knowledge base (STAFF, GENERAL). | The user asked for RAG-assisted KYC approval for Aadhaar and other IDs. Same reasoning as ADR-22: reading another customer's documents needs a service identity, kept to two read-only endpoints held only by the worker; the bundle is minimized to the fields an ID check compares; full ID numbers are never stored (only the last 4 characters, as before, FR-CUS-05) and any long number in the model output is redacted. A customer-service outbox is new for that service but uses the existing shared pattern (ADR-08). | Rules only, no AI (the user wanted the documents read). AI decides KYC automatically (rejected: KYC is an ADMIN decision, FR-CUS-07). Call an external Aadhaar/PAN verification API (needs a licensed provider and real identity data: out of scope for a demo). Poll customer-service instead of an event (adds load and a second trigger path). |
 
 ## 3. Service catalogue and API surface
 
@@ -123,6 +124,8 @@ All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authe
 | PUT | `/api/customers/{id}/kyc` `{status, reason}` | A |
 | PUT | `/api/customers/{id}/agent` | A |
 | GET | `/internal/customers/{id}/summary` (KYC status, DOB, smoker, etc.) | S |
+| GET | `/internal/customers/{id}/kyc-bundle` | SERVICE `ai-agent` only (ADR-23) |
+| GET | `/internal/customers/{id}/documents/{doc_id}/content` | SERVICE `ai-agent` only (ADR-23) |
 
 ### 3.3 Policy Service: owns *products and policies*
 
@@ -161,6 +164,8 @@ All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authe
 | PATCH | `/api/claims/{id}` (edit while `SUBMITTED`) | C (own) |
 | PUT | `/api/claims/{id}/status` `{status, comment, approved_amount?}` | A |
 | POST | `/api/claims/{id}/documents` | C, G |
+| GET | `/api/claims/{id}/documents/{doc_id}` | C, A (file download, attachment) |
+| GET | `/api/claims/{id}/insights` (policy timeline and risk signals, FR-CLM-10) | A |
 | GET | `/api/claims/customer/{customer_id}` | C (own), G, A |
 | GET | `/internal/claims/{id}/review-bundle` | SERVICE `ai-agent` only (ADR-22) |
 | GET | `/internal/claims/{id}/documents/{doc_id}/content` | SERVICE `ai-agent` only (ADR-22) |
@@ -187,6 +192,8 @@ All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authe
 | GET | `/api/agent/audit` | A |
 | GET | `/api/agent/claim-reviews/{claim_id}` (advisory AI review, FR-AI-13) | A |
 | POST | `/api/agent/claim-reviews/{claim_id}/rerun` (queue a new review) | A |
+| GET | `/api/agent/kyc-reviews/{customer_id}` · `POST .../rerun` (advisory AI KYC check, FR-AI-16) | A |
+| GET | `/api/agent/policy-terms?product_code&start_date` (when claims can be made, FR-AI-15) | C, G, A |
 
 ### 3.8 Every service also exposes
 
@@ -227,6 +234,7 @@ Exchange `insureflow.events` (topic, durable). Each consumer has its own durable
 | `payout.succeeded` | Billing | Claims | `APPROVED → SETTLED` |
 | `claim.status_changed` | Claims | (future notifications) | |
 | `claim.submitted` / `claim.updated` / `claim.document_uploaded` | Claims | AI agent worker | Schedules a debounced advisory review (FR-AI-13, ADR-22) |
+| `kyc.document_uploaded` | Customer | AI agent worker | Schedules a debounced advisory KYC check (FR-AI-16, ADR-23) |
 | `user.deactivated` | Identity | Customer | Flags the profile |
 
 **Envelope:**
@@ -584,6 +592,10 @@ flowchart LR
 
 **AI claim review (ADR-22, FR-AI-13)**: a second, non-chat use of the model. `ai-agent-worker` reviews a claim about 30 seconds after its last claim event. It fetches the review bundle (claim, policy coverage, claims-service's eligibility problems, document list, minimized history: no customer identity) and the document bytes. It retrieves the product's approved policy wording from the knowledge base (STAFF scope; only that product's wording and product-neutral guidance) and runs **rule checks** first. With a live model, it sends one request with the documents as file and image parts and asks for a JSON recommendation. Every finding must cite `DOC-n`, `CLAIM`, `POLICY`, `RULES`, `HISTORY` or a `KB-` citation. Amounts must appear in the data, the wording or a declared document extraction. A blocking rule failure overrides the model to `REJECT`, and an answer without evidence becomes `INSUFFICIENT_EVIDENCE`. The illness waiting period is a rule too: its length is the `initial_waiting_days` metadata of the product's wording in force at policy start (approved, versioned, never read from retrieved text). Inside it, the model's evidence-backed `cause` decides: illness blocks (`REJECT`), an accident shown by a document passes, and an unknown cause cannot be `ACCEPT`. Text is PII-redacted. The result is appended to `claim_reviews` (DB trigger forbids changes) and audited in `tool_audit` (`claim_review`). Failures are retried with backoff, then stored as `FAILED`. Demo mode stores a labelled rule-only review. The admin UI shows the recommendation as advisory next to, not inside, the decision controls.
 
+**Guardrails added 2026-12-03 (FR-AI-14, FR-AI-15, FR-CLM-10)**: the claim review's output passes a bias guard (`review/fairness.py`): findings that mention a personal trait (gender, age, religion, caste, nationality, marital status, locality, the person's name) are removed, a finding resting only on earlier claims (`HISTORY`) cannot count against the claim, and `REJECT` needs a contradicting or concerning finding. The claim description is scanned (`insureflow_common.patterns.scan_text`) for instruction-like text and personal data, which is redacted before the model sees it. claims-service computes a policy timeline and **risk signals** (early claim, late report, near the limit, frequent claims, repeated amount, the same file on another claim by SHA-256, instruction-like text) for the ADMIN only; signals are never sent to the model. Claim timing (accident claims from day 1, illness claims after the wording's waiting period) is read from approved wording metadata and shown to the customer on the policy page and to the assistant's policy tool.
+
+**AI KYC check (ADR-23, FR-AI-16)**: `ai-agent-worker` checks a customer's identity documents about 20 seconds after the last `kyc.document_uploaded`. Rule checks first (an identity document exists, a number was entered and passed its format check, the customer is 18 or older, an address exists); then, with a live model, one request with the documents and the approved KYC guidelines. The model's per-document readings are turned into deterministic `DOC_MATCH_DOC-n` checks; the model can never advise `VERIFY` unless one identity document matches on type, name, date of birth, last 4 characters of the number, expiry and has no editing signs. A KYC variant of the bias guard allows the identity fields being compared but removes every other trait. Demo mode gives a labelled rule-only result.
+
 ## 9. Security architecture
 
 | Layer | Controls |
@@ -593,7 +605,7 @@ flowchart LR
 | Data | Separate DB roles, least-privilege grants, Argon2id passwords, hashed refresh tokens, masked identity numbers, no PAN/CVV, PII redaction in logs |
 | Secrets | `.env` locally (git-ignored). K8s Secrets on Minikube. **Azure Key Vault + Secrets Store CSI Driver + Workload Identity** on AKS. JWT key pair rotation via `kid` in the JWKS. |
 | Supply chain | Pinned dependencies, Snyk (deps), Trivy (images), gitleaks (secrets), Dependabot, minimal non-root images |
-| AI | Delegated auth, role-filtered tools, confirmation gate, arg validation, output grounding, audit, rate and token budgets. Claim review (ADR-22): only `ai-agent-worker` holds a SERVICE secret, only two read-only claims endpoints accept it, no customer identity in the bundle, evidence-checked and PII-redacted output, ADMIN-only results |
+| AI | Delegated auth, role-filtered tools, confirmation gate, arg validation, output grounding, audit, rate and token budgets. Claim review (ADR-22) and KYC check (ADR-23): only `ai-agent-worker` holds a SERVICE secret, only two read-only claims endpoints and two read-only customer endpoints accept it, no customer identity in the bundle, evidence-checked and PII-redacted output, ADMIN-only results |
 
 ---
 

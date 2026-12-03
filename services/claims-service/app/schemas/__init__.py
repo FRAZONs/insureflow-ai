@@ -173,6 +173,7 @@ class ReviewClaimSchema(Schema):
     status = fields.String()
     submitted_on = fields.String()
     version = fields.Integer()
+    description_flags = fields.List(fields.String())
 
 
 class ReviewPolicySchema(Schema):
@@ -220,3 +221,29 @@ class ReviewBundleSchema(Schema):
     eligibility_problems = fields.List(fields.Nested(ReviewProblemSchema))
     documents = fields.List(fields.Nested(ReviewDocumentSchema))
     previous_claims = fields.Nested(ReviewPreviousClaimsSchema)
+    timeline = fields.Nested(lambda: ClaimTimelineSchema())
+
+
+class ClaimTimelineSchema(Schema):
+    policy_start = fields.String(allow_none=True)
+    policy_end = fields.String(allow_none=True)
+    incident_date = fields.String()
+    policy_day_of_incident = fields.Integer(allow_none=True)
+    days_incident_to_submission = fields.Integer()
+    claims_on_policy = fields.Integer()
+    approved_on_policy = fields.Integer(metadata={"description": "paise"})
+
+
+class ClaimSignalSchema(Schema):
+    code = fields.String()
+    label = fields.String()
+    detail = fields.String()
+    severity = fields.String(metadata={"description": "INFO or WARN"})
+
+
+class ClaimInsightsSchema(Schema):
+    claim_id = fields.String()
+    timeline = fields.Nested(ClaimTimelineSchema)
+    signals = fields.List(fields.Nested(ClaimSignalSchema))
+    text_flags = fields.List(fields.String())
+    note = fields.String()

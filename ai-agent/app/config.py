@@ -37,6 +37,9 @@ EXTRA: dict[str, Any] = {
     "CLAIM_REVIEW_DEBOUNCE_SECONDS": 30,
     "CLAIM_REVIEW_MAX_ATTEMPTS": 4,
     "CLAIM_REVIEW_POLL_SECONDS": 2.0,
+    # AI KYC review (FR-AI-16, ADR-23): the same worker reads customer-service's KYC bundle and documents.
+    "CUSTOMER_SERVICE_URL": "http://customer-service:5002",
+    "KYC_REVIEW_DEBOUNCE_SECONDS": 20,
 }
 
 

@@ -1,4 +1,4 @@
-import { api, apiRaw, qs } from './client';
+import { ApiError, api, apiRaw, qs } from './client';
 import type { Money, Page } from './types';
 
 // ---- cards (built by the agent harness from tool results; the model never authors these) ------
@@ -172,6 +172,76 @@ export const claimReviewsApi = {
   get: (claimId: string) => api<ClaimReviewState>(`/api/agent/claim-reviews/${claimId}`),
   rerun: (claimId: string) =>
     api<ClaimReviewState>(`/api/agent/claim-reviews/${claimId}/rerun`, { method: 'POST', body: {} }),
+};
+
+// ---- AI KYC review (ADMIN, advisory only; FR-AI-16, ADR-23) ----------------------------------
+
+export interface KycDocumentSeen {
+  type_seen: string;
+  name_match: 'YES' | 'NO' | 'UNCLEAR';
+  dob_match: 'YES' | 'NO' | 'UNCLEAR' | 'NOT_SHOWN';
+  address_match: 'YES' | 'NO' | 'UNCLEAR' | 'NOT_SHOWN';
+  number_last4: string | null;
+  expiry_date: string | null;
+  edit_signs: string[];
+  legible: boolean;
+}
+
+export interface KycReview {
+  id: string;
+  customer_id: string;
+  status: 'COMPLETED' | 'FAILED';
+  recommendation: 'VERIFY' | 'REJECT' | 'INSUFFICIENT_EVIDENCE' | null;
+  confidence: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  summary: string | null;
+  findings: ClaimReview['findings'];
+  rule_checks: ClaimReview['rule_checks'];
+  documents: (ClaimReview['documents'][number] & { seen?: KycDocumentSeen | null })[];
+  sources: ClaimReview['sources'];
+  guard_notes: string[];
+  mode: 'ai' | 'rules_only' | 'none';
+  model: string | null;
+  trigger: string;
+  error_code: string | null;
+  advisory: string;
+  created_at: string;
+}
+
+export interface KycReviewState {
+  customer_id: string;
+  latest: KycReview | null;
+  history: ClaimReviewState['history'];
+  pending: ClaimReviewState['pending'];
+}
+
+export const kycReviewsApi = {
+  get: (customerId: string) => api<KycReviewState>(`/api/agent/kyc-reviews/${customerId}`),
+  rerun: (customerId: string) =>
+    api<KycReviewState>(`/api/agent/kyc-reviews/${customerId}/rerun`, { method: 'POST', body: {} }),
+};
+
+// ---- claim timing from the policy wording (FR-AI-15) ----------------------------------------
+
+export interface ClaimTiming {
+  product_code: string;
+  policy_start: string;
+  initial_waiting_days: number;
+  accident_claims_from: string;
+  illness_claims_from: string;
+  source: string;
+  note: string;
+}
+
+export const policyTermsApi = {
+  /** null when the product's wording states no waiting period (404 TERMS_NOT_FOUND). */
+  claimTiming: async (productCode: string, startDate: string): Promise<ClaimTiming | null> => {
+    try {
+      return await api<ClaimTiming>(`/api/agent/policy-terms${qs({ product_code: productCode, start_date: startDate })}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
 };
 
 // ---- streaming -------------------------------------------------------------------------------

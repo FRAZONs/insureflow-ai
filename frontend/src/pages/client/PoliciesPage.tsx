@@ -5,6 +5,7 @@ import { policiesApi } from '../../api/endpoints';
 import type { Policy } from '../../api/types';
 import { Button, Card, DescriptionList, Field, Notice, PageHeader, Pager, StatusBadge, TableWrap } from '../../components/ui';
 import { ErrorMessage, QueryState } from '../../components/ui/QueryState';
+import { ClaimTimingCard } from '../../components/ClaimTimingCard';
 import { formatDate } from '../../lib/dates';
 import { formatMoney } from '../../lib/money';
 
@@ -167,6 +168,7 @@ function PolicyDetail({ policy: p }: { policy: Policy }) {
           )}
         </div>
       </Card>
+      {p.start_date && <ClaimTimingCard productCode={p.product_code} startDate={p.start_date} />}
       {showCancel && (
         <Card title="Cancel policy">
           <form

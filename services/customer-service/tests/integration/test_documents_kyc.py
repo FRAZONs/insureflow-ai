@@ -29,9 +29,9 @@ def test_upload_list_download(client, create_profile, client_id, client_headers,
 def test_upload_masks_identity_number(client, create_profile, client_id, client_headers, upload):
     """FR-CUS-05: only the masked number is stored and returned."""
     create_profile(client_id)
-    resp = upload(client_id, client_headers, doc_type="AADHAAR", id_number="1234 5678 9012")
+    resp = upload(client_id, client_headers, doc_type="AADHAAR", id_number="2345 6789 0124")
     assert resp.status_code == 201
-    assert resp.get_json()["id_number_masked"] == "XXXX-XXXX-9012"
+    assert resp.get_json()["id_number_masked"] == "XXXX-XXXX-0124"
     assert "id_number" not in resp.get_json()
     bad = upload(client_id, client_headers, doc_type="PAN", id_number="NOTAPAN")
     assert bad.status_code == 400 and bad.get_json()["error"]["details"][0]["field"] == "id_number"

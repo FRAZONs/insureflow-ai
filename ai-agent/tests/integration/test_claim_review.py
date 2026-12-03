@@ -69,9 +69,9 @@ def _event(event_type, claim_id):
 
 
 def test_consumer_contract():
-    """CONTRACTS §4: ai-agent-worker consumes the three claim review events on its own queue."""
+    """CONTRACTS §4: ai-agent-worker consumes the claim review events and kyc.document_uploaded (ADR-23)."""
     assert QUEUE == "ai-agent.events"
-    assert set(ROUTING_KEYS) == {"claim.submitted", "claim.updated", "claim.document_uploaded"}
+    assert set(ROUTING_KEYS) == {"claim.submitted", "claim.updated", "claim.document_uploaded", "kyc.document_uploaded"}
 
 
 def test_events_upsert_one_debounced_request(app, claim_id):

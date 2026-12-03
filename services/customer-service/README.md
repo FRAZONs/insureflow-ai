@@ -21,9 +21,15 @@ Access: own `CLIENT`, assigned `AGENT` (`assigned_agent_id == sub`), any `ADMIN`
 | PUT | `/api/customers/{id}/kyc` | ADMIN | `{status: VERIFIED\|REJECTED, reason?}`; reason required for REJECTED (400). Only from `PENDING`, else 409 `INVALID_KYC_TRANSITION`. Audit-logged. |
 | PUT | `/api/customers/{id}/agent` | ADMIN | `{agent_id: uuid\|null}`. The agent is checked via identity `GET /internal/users/{id}` (must be an active AGENT, else 422 `INVALID_AGENT`; identity down gives 503). |
 | GET | `/internal/customers/{id}/summary` | SERVICE | CONTRACTS.md §3 shape, with computed `age`. |
+| GET | `/internal/customers/{id}/kyc-bundle` | SERVICE `ai-agent` only | AI KYC check material (ADR-23): name, date of birth, KYC status, address, documents with masked numbers. No gender, contact, income or smoker data. Other services get 403. |
+| GET | `/internal/customers/{id}/documents/{doc_id}/content` | SERVICE `ai-agent` only | Raw KYC document bytes as an attachment, for the AI KYC check. |
 | GET | `/api/admin/customers/stats` | ADMIN | `{customers_total, by_kyc_status: {NOT_STARTED, PENDING, VERIFIED, REJECTED}, new_last_30_days, unassigned}` |
 | GET | `/api/admin/customers/audit?action=&resource_id=&page=&per_page=` | ADMIN | Audit actions: `CUSTOMER_CREATED`, `CUSTOMER_UPDATED`, `KYC_DOCUMENT_UPLOADED`, `KYC_VERIFIED`, `KYC_REJECTED`, `AGENT_ASSIGNED`, `AGENT_UNASSIGNED`. |
 | GET | `/health/live`, `/health/ready`, `/metrics`, `/openapi.json`, `/docs` | public | `/metrics` and `/health` are blocked at the gateway |
+
+ID numbers (FR-CUS-04/05) are checked with `insureflow_common.patterns` before masking: Aadhaar 12 digits not starting 0/1 with a valid Verhoeff check digit, PAN `AAAPA9999A` with a valid holder-type 4th letter, passport `A9999999`, driving licence `SS99YYYY9999999`. Phone numbers must be an Indian mobile or `+` international.
+
+Events (ADR-23): uploads write `kyc.document_uploaded` `{customer_id, document_id, doc_type}` to the outbox; the worker `flask worker` (compose `customer-worker`, needs `RABBITMQ_URL`) publishes it.
 
 KYC lifecycle (FR-CUS-06): `NOT_STARTED → PENDING → VERIFIED | REJECTED`, `REJECTED → PENDING` on re-upload. Table in `app/domain/rules.py`.
 

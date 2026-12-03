@@ -104,6 +104,7 @@ Test Postgres: `docker run -d --name insureflow-testdb -e POSTGRES_PASSWORD=post
 | `claim.submitted` | claims | `{claim_id, claim_number, policy_id}` | `ai-agent.events` (ADR-22) |
 | `claim.updated` | claims | `{claim_id, claim_number, changed: ["claimed_amount", "description"]}` | `ai-agent.events` |
 | `claim.document_uploaded` | claims | `{claim_id, document_id, document_type}` | `ai-agent.events` |
+| `kyc.document_uploaded` | customer | `{customer_id, document_id, doc_type}` (no identity data) | `ai-agent.events` (ADR-23) |
 | `payout.succeeded` | billing | `{payout_id, claim_id, amount: Money, paid_at}` | `claims-service.events` |
 
 Each producer/consumer service runs a **worker** process (`flask --app wsgi worker`). It runs the outbox relay and the consumer, using `insureflow_common.events.run_worker`.

@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from marshmallow import Schema, fields, validate
+from marshmallow import Schema, ValidationError, fields, validate
 
+from insureflow_common import patterns
 from insureflow_common.pagination import PageQuerySchema, page_schema
 
 from ..domain.rules import ACCEPTED_DOC_TYPES, GENDERS, INCOME_BANDS, KYC_DECISIONS, KYC_STATUSES
 
-PHONE = validate.Regexp(r"^\+?[0-9]{10,15}$", error="must be 10-15 digits, optionally prefixed with +")
+
+def _phone(value: str) -> None:
+    """Indian mobile or an international number with its country code (insureflow_common.patterns)."""
+    issue = patterns.phone_issue(value)
+    if issue:
+        raise ValidationError(issue)
+
+
+PHONE = _phone
 PINCODE = validate.Regexp(r"^[1-9][0-9]{5}$", error="must be a 6-digit Indian PIN code")
 
 
@@ -143,3 +152,35 @@ class StatsSchema(Schema):
     by_kyc_status = fields.Dict(keys=fields.String(), values=fields.Integer())
     new_last_30_days = fields.Integer()
     unassigned = fields.Integer()
+
+
+class KycBundleAddressSchema(Schema):
+    line1 = fields.String()
+    line2 = fields.String(allow_none=True)
+    city = fields.String()
+    state = fields.String()
+    pincode = fields.String()
+
+
+class KycBundleCustomerSchema(Schema):
+    id = fields.String()
+    full_name = fields.String()
+    date_of_birth = fields.String()
+    kyc_status = fields.String()
+    address = fields.Nested(KycBundleAddressSchema, allow_none=True)
+
+
+class KycBundleDocumentSchema(Schema):
+    id = fields.String()
+    doc_type = fields.String()
+    id_number_masked = fields.String(allow_none=True)
+    mime_type = fields.String()
+    size_bytes = fields.Integer()
+    uploaded_on = fields.String()
+
+
+class KycBundleSchema(Schema):
+    """FR-AI-16 (ADR-23): identity fields to match and the document list; no gender, contact or income."""
+
+    customer = fields.Nested(KycBundleCustomerSchema)
+    documents = fields.List(fields.Nested(KycBundleDocumentSchema))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from difflib import get_close_matches
 
 LINE_WORDS = {
     "HEALTH": r"health|medical|mediclaim|hospital",
@@ -12,6 +13,37 @@ LINE_WORDS = {
     "MOTOR": r"motor|\bcar\b|\bbike\b|vehicle|two[- ]wheeler|scooter",
     "TRAVEL": r"travel|\btrip\b|abroad|holiday",
 }
+# Single words that name a line, for typo-tolerant matching ("medicl", "helth", "insurence" are close to these).
+LINE_KEYWORDS = {
+    **dict.fromkeys(
+        ("health", "medical", "mediclaim", "hospital", "hospitalisation", "hospitalization", "doctor", "surgery"),
+        "HEALTH",
+    ),
+    **dict.fromkeys(("life", "term", "death", "nominee"), "LIFE"),
+    **dict.fromkeys(("motor", "car", "bike", "vehicle", "scooter", "motorcycle", "two-wheeler"), "MOTOR"),
+    **dict.fromkeys(("travel", "trip", "abroad", "holiday", "overseas", "vacation"), "TRAVEL"),
+}
+FUZZY_CUTOFF = 0.8
+_WORDS = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)?")
+
+
+def closest(word: str, vocabulary: list[str] | tuple[str, ...] | set[str]) -> str | None:
+    """The vocabulary word a (possibly misspelt) word means: exact, or one close spelling for words of 4+ letters."""
+    word = word.lower()
+    if word in vocabulary:
+        return word
+    if len(word) < 4:
+        return None
+    match = get_close_matches(word, list(vocabulary), n=1, cutoff=FUZZY_CUTOFF)
+    return match[0] if match else None
+
+
+def fuzzy_line(text: str) -> str | None:
+    """The one line that the words of ``text`` name, allowing typos; None when none or several lines match."""
+    lines = {LINE_KEYWORDS[w] for w in (closest(t, LINE_KEYWORDS) for t in _WORDS.findall(text.lower())) if w}
+    return lines.pop() if len(lines) == 1 else None
+
+
 CLAIM_TYPE_WORDS = {
     "HOSPITALIZATION": r"hospital|admitted|surgery|fever|dengue|illness",
     "ACCIDENT": r"accident|crash|injur",
@@ -106,7 +138,7 @@ def parse_line(text: str) -> str | None:
     for line, pattern in LINE_WORDS.items():
         if re.search(pattern, t):
             return line
-    return None
+    return fuzzy_line(t)
 
 
 def parse_date(text: str, today: date | None = None) -> str | None:

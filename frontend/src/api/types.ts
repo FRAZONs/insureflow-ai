@@ -53,7 +53,7 @@ export interface CustomerDocument {
   id: string;
   doc_type: string;
   status?: string;
-  masked_number?: string | null;
+  id_number_masked?: string | null;
   original_filename?: string | null;
   content_type?: string;
   size_bytes?: number;
@@ -185,8 +185,10 @@ export interface ClaimHistoryEntry {
 
 export interface ClaimDocument {
   id: string;
-  doc_type?: string;
+  document_type?: string;
   original_filename?: string | null;
+  mime_type?: string;
+  size_bytes?: number;
   created_at?: string;
 }
 

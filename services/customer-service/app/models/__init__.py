@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from insureflow_common.models import make_audit_model, utcnow
+from insureflow_common.models import make_audit_model, make_event_models, utcnow
 
 from ..domain.rules import KYC_NOT_STARTED, calculate_age
 from ..extensions import db
@@ -84,5 +84,6 @@ class KycDocument(db.Model):
 
 
 AuditLog = make_audit_model(db)
+OutboxEvent, ProcessedEvent = make_event_models(db)
 
 __all__ = ["Address", "AuditLog", "Customer", "KycDocument"]

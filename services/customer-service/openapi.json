@@ -276,7 +276,6 @@
             "type": "string"
           },
           "phone": {
-            "pattern": "^\\+?[0-9]{10,15}$",
             "type": "string"
           },
           "smoker": {
@@ -363,7 +362,6 @@
             "type": "string"
           },
           "phone": {
-            "pattern": "^\\+?[0-9]{10,15}$",
             "type": "string"
           },
           "smoker": {
@@ -502,6 +500,97 @@
           },
           "status": {
             "description": "Error name",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/KycBundleCustomer"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/KycBundleDocument"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "KycBundleAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pincode": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycBundleCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/KycBundleAddress"
+              }
+            ]
+          },
+          "date_of_birth": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kyc_status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycBundleDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "doc_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "id_number_masked": {
+            "nullable": true,
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "uploaded_on": {
             "type": "string"
           }
         },
@@ -1155,6 +1244,76 @@
           "customers"
         ]
       }
+    },
+    "/internal/customers/{customer_id}/documents/{doc_id}/content": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Raw document bytes (attachment)"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "One KYC document's bytes for the AI KYC reviewer (FR-AI-16, ADR-23): SERVICE ``ai-agent`` only.",
+        "tags": [
+          "customers_internal"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "customer_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "doc_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/internal/customers/{customer_id}/kyc-bundle": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycBundle"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "AI KYC review material (FR-AI-16, ADR-23): SERVICE ``ai-agent`` only.",
+        "tags": [
+          "customers_internal"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "customer_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/internal/customers/{customer_id}/summary": {
       "get": {

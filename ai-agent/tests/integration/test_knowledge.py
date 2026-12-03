@@ -419,8 +419,35 @@ def test_waiting_terms_come_from_the_wording_in_force_at_policy_start(app, tmp_p
             return waiting_terms({"policy": {"product_code": code, "start_date": start}})
 
         assert terms("2026-03-01") == {"days": 30, "source": "p1-wording title v2"}
+        # FR-AI-15: the same metadata answers "when can I claim?" on the API and in the chat tool.
+        from insureflow_common.testing import auth_header
+        from tests.helpers import POLICY_ID
+        from tests.unit.test_tools_providers import REG, FakeExecutor, ctx, ok
+
+        api = app.test_client()
+        url = "/api/agent/policy-terms?product_code=P1&start_date=2026-03-01"
+        resp = api.get(url, headers=auth_header(str(POLICY_ID), "CLIENT"))
+        assert resp.status_code == 200, resp.get_json()
+        assert resp.get_json()["illness_claims_from"] == "2026-03-31"
+        assert resp.get_json()["accident_claims_from"] == "2026-03-01"
+        missing = "/api/agent/policy-terms?product_code=P2&start_date=2026-03-01"
+        assert api.get(missing, headers=auth_header(str(POLICY_ID), "CLIENT")).status_code == 404
+        bad = "/api/agent/policy-terms?product_code=p1;drop&start_date=x"
+        assert api.get(bad, headers=auth_header(str(POLICY_ID), "CLIENT")).status_code in (400, 422)
+        pols = {"items": [{"id": POLICY_ID, "product_code": "P1", "status": "ACTIVE", "start_date": "2026-03-01"}]}
+        res = REG.get("get_customer_policies").run(ctx(FakeExecutor(ok(pols))), {})
+        assert res.data["policies"][0]["claim_timing"]["illness_claims_from"] == "2026-03-31"
         assert terms("2025-06-01") == {"days": 45, "source": "p1-wording title v1"}
         assert terms("2024-06-01") is None and terms("2026-03-01", "P2") is None
         assert waiting_terms({"policy": None}) is None
         withdraw("p1-wording", "2")
         assert terms("2026-03-01") is None
+
+
+def test_policy_terms_requires_a_signed_in_user(client):
+    """FR-AI-15: product terms need a CLIENT, AGENT or ADMIN token (deny by default)."""
+    from insureflow_common.testing import auth_header
+
+    url = "/api/agent/policy-terms?product_code=P1&start_date=2026-03-01"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=auth_header("ai-agent", "SERVICE")).status_code in (401, 403)

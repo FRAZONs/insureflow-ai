@@ -11,18 +11,30 @@ from typing import Any
 import click
 from flask import Flask, current_app
 
-from . import service
+from . import kyc_service, service
 
 log = logging.getLogger(__name__)
 
 QUEUE = "ai-agent.events"
-ROUTING_KEYS = ("claim.submitted", "claim.updated", "claim.document_uploaded")
+CLAIM_KEYS = ("claim.submitted", "claim.updated", "claim.document_uploaded")
+KYC_KEYS = ("kyc.document_uploaded",)  # FR-AI-16, ADR-23
+ROUTING_KEYS = CLAIM_KEYS + KYC_KEYS
 
 
 def handle_event(envelope: dict[str, Any]) -> bool:
-    """Schedule a (debounced) review for the claim in the event. Idempotent: a replay only moves the due time."""
+    """Schedule a (debounced) claim or KYC review. Idempotent: a replay only moves the due time."""
     event_type = envelope.get("event_type")
-    if event_type not in ROUTING_KEYS:
+    if event_type in KYC_KEYS:
+        try:
+            customer_id = uuid.UUID(str((envelope.get("data") or {}).get("customer_id")))
+        except ValueError:
+            log.warning("KYC event without a valid customer_id", extra={"event_id": envelope.get("event_id")})
+            return False
+        kyc_service.request_review(
+            customer_id, str(event_type), delay_seconds=current_app.config["KYC_REVIEW_DEBOUNCE_SECONDS"]
+        )
+        return True
+    if event_type not in CLAIM_KEYS:
         return False
     try:
         claim_id = uuid.UUID(str((envelope.get("data") or {}).get("claim_id")))
@@ -53,7 +65,7 @@ def run_review_worker(app: Flask) -> None:  # pragma: no cover - long-running lo
     while True:
         try:
             with app.app_context():
-                while service.process_next():
+                while service.process_next() | kyc_service.process_next():
                     pass
         except Exception:
             log.exception("claim review loop iteration failed")
@@ -70,6 +82,16 @@ def register_cli(app: Flask) -> None:
     def worker_cmd() -> None:
         """Consume claim events and review claims (needs the ai-agent service identity)."""
         run_review_worker(current_app._get_current_object())  # type: ignore[attr-defined]
+
+    @claim_review.command("kyc")
+    @click.argument("customer_id", type=click.UUID)
+    def kyc_cmd(customer_id: uuid.UUID) -> None:
+        """Review one customer's KYC documents now and print the recommendation (FR-AI-16)."""
+        row = kyc_service.run_review(customer_id, "manual")
+        if row is None:
+            click.echo("Customer not found or already verified; nothing reviewed.")
+            return
+        click.echo(f"{row.recommendation} ({row.confidence}, mode {row.mode}): {row.summary}")
 
     @claim_review.command("run")
     @click.argument("claim_id", type=click.UUID)

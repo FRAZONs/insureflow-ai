@@ -14,7 +14,7 @@ app/              Flask glue: config, extensions, models, schemas, store, routes
 harness/          loop, registry, validator, permissions, confirmations, executor, guard, audit, context, ratelimit, actions
 tools/            one module per tool (schema, arg preparation, deterministic card builder)
 rag/              knowledge retrieval: document validation, chunking, ingestion, retriever, `flask knowledge` CLI
-review/           AI claim review: rule checks, model request, output validation, queue, worker, `flask claim-review` CLI
+review/           AI claim review and KYC check: rule checks, model request, output validation, bias guard, queues, worker, `flask claim-review` CLI
 knowledge/        knowledge documents to ingest; demo/ = synthetic demo set, never for production (knowledge/README.md)
 providers/        Provider interface, DemoProvider (+nlp), AzureFoundryProvider (gpt-5-nano), embeddings (Azure AI Foundry)
 prompts/          system prompt + suggested prompts
@@ -37,6 +37,9 @@ migrations/  tests/{unit,integration}
 | GET | `/api/admin/agent/stats` | ADMIN: conversation/message/tool-call counts and confirmation counts |
 | GET | `/api/agent/claim-reviews/{claim_id}` | ADMIN: `{latest, history, pending}`; the advisory review (FR-AI-13) |
 | POST | `/api/agent/claim-reviews/{claim_id}/rerun` | ADMIN: 202, queues a new review now (earlier reviews are kept); audited as `RERUN_REQUESTED` |
+| GET | `/api/agent/kyc-reviews/{customer_id}` | ADMIN: `{latest, history, pending}`; the advisory AI KYC check (FR-AI-16) |
+| POST | `/api/agent/kyc-reviews/{customer_id}/rerun` | ADMIN: 202, queues a new KYC check now; audited |
+| GET | `/api/agent/policy-terms?product_code=&start_date=` | Any user: when accident and illness claims can be made, from the wording's `initial_waiting_days` (FR-AI-15). 404 `TERMS_NOT_FOUND` when the wording has none. Product terms only, no customer data. |
 | GET | `/health/live`, `/health/ready`, `/metrics`, `/openapi.json` | base app |
 
 Pre-stream failures (401, 400, 404, 429 with `Retry-After`) are normal JSON error envelopes.
@@ -138,7 +141,17 @@ An advisory recommendation for the claims administrator: `ACCEPT`, `REJECT` or `
 - **Validation** (`review/validation.py`): JSON only; findings without a known evidence id (`DOC-n`, `CLAIM`, `POLICY`, `RULES`, `HISTORY`, `KB-...`) are dropped; currency figures must be in the data, the wording or `extracted_figures` tied to a document; no evidence-backed finding means `INSUFFICIENT_EVIDENCE`; the suggested amount is capped at the claimed amount and the remaining sum insured; emails, phone numbers, long numbers, PAN and UUIDs are redacted. A blocking rule failure forces `REJECT`.
 - **Storage and audit:** each run appends a `claim_reviews` row (`COMPLETED` or, after 4 failed attempts, `FAILED` with `error_code`) and a `tool_audit` row (`claim_review`, `REVIEWED` / `REVIEW_FAILED`).
 - **Demo mode:** the documents are not read; the review says so and applies only the rule checks (`mode: rules_only`).
+- **Bias guard** (`review/fairness.py`, FR-AI-14): text about personal traits is removed, a `HISTORY`-only finding cannot count against the claim, and `REJECT` without a contradicting finding becomes `INSUFFICIENT_EVIDENCE`. The description arrives PII-redacted with `description_flags`.
 - **One-off:** `docker compose exec ai-agent-worker flask claim-review run <claim_id>`.
+
+## AI KYC check (FR-AI-16, ADR-23)
+
+Advisory `VERIFY`, `REJECT` or `INSUFFICIENT_EVIDENCE` for the KYC administrator; the admin decides in customer-service.
+
+- **Trigger:** the same worker consumes `kyc.document_uploaded`, debounced per customer in `kyc_review_requests` (`KYC_REVIEW_DEBOUNCE_SECONDS`, 20). Customers already `VERIFIED` are skipped.
+- **Inputs:** customer-service's KYC bundle (name, date of birth, address, document list with masked numbers) and document bytes (SERVICE token), plus approved KYC guidelines from the knowledge base (STAFF, GENERAL; demo: `knowledge/demo/kyc-guidelines.md`).
+- **Rules and overrides** (`review/kyc.py`): identity document present (FAIL blocks `VERIFY`), number entered, 18+, address present; the model's per-document reading becomes a `DOC_MATCH_DOC-n` check (type, name, date of birth, last 4 of the number, expiry, editing signs, legibility). `VERIFY` needs one passing identity document and no FAIL; `REJECT` needs a cited contradiction or concern. Only the last 4 characters of a number are kept.
+- **Storage:** append-only `kyc_reviews` (migration 0005) and `tool_audit` (`kyc_review`). One-off: `flask claim-review kyc <customer_id>`.
 
 ## Demo mode
 
@@ -146,7 +159,7 @@ An advisory recommendation for the claims administrator: `ACCEPT`, `REJECT` or `
 
 ## Environment variables
 
-`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`azure_foundry`, default `demo`), `AZURE_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com`; `/openai/v1` is appended, HTTPS only), `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_CHAT_DEPLOYMENT` (e.g. `gpt-5-nano`), `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_foundry`, default `none`), `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. The chat API has no `SERVICE_CLIENT_*` and no RabbitMQ. `ai-agent-worker` adds `SERVICE_CLIENT_ID=ai-agent`, `SERVICE_CLIENT_SECRET` (from `AI_AGENT_SERVICE_CLIENT_SECRET`), `RABBITMQ_URL`, `CLAIMS_SERVICE_URL` (`http://claims-service:5005`), `CLAIM_REVIEW_DEBOUNCE_SECONDS` (30), `CLAIM_REVIEW_MAX_ATTEMPTS` (4), `CLAIM_REVIEW_POLL_SECONDS` (2).
+`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`azure_foundry`, default `demo`), `AZURE_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com`; `/openai/v1` is appended, HTTPS only), `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_CHAT_DEPLOYMENT` (e.g. `gpt-5-nano`), `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_foundry`, default `none`), `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. The chat API has no `SERVICE_CLIENT_*` and no RabbitMQ. `ai-agent-worker` adds `SERVICE_CLIENT_ID=ai-agent`, `SERVICE_CLIENT_SECRET` (from `AI_AGENT_SERVICE_CLIENT_SECRET`), `RABBITMQ_URL`, `CLAIMS_SERVICE_URL` (`http://claims-service:5005`), `CLAIM_REVIEW_DEBOUNCE_SECONDS` (30), `CLAIM_REVIEW_MAX_ATTEMPTS` (4), `CLAIM_REVIEW_POLL_SECONDS` (2), `CUSTOMER_SERVICE_URL` (`http://customer-service:5002`), `KYC_REVIEW_DEBOUNCE_SECONDS` (20).
 
 ## Run and test
 

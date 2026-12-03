@@ -11,14 +11,14 @@ const RECOMMENDATION_LABEL: Record<string, string> = {
   INSUFFICIENT_EVIDENCE: 'Insufficient evidence',
 };
 
-const FINDING_STYLE: Record<string, string> = {
+export const FINDING_STYLE: Record<string, string> = {
   SUPPORTS: 'text-emerald-300',
   CONTRADICTS: 'text-rose-300',
   CONCERN: 'text-amber-300',
   MISSING: 'text-fg-muted',
 };
 
-const CHECK_STYLE: Record<string, string> = {
+export const CHECK_STYLE: Record<string, string> = {
   PASS: 'text-emerald-300',
   FAIL: 'text-rose-300',
   WARN: 'text-amber-300',

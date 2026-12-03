@@ -16,7 +16,8 @@ from typing import Any
 from harness.guard import ground_text
 from insureflow_common.log import redact
 
-from . import ACCEPT, INSUFFICIENT, RECOMMENDATIONS
+from . import ACCEPT, INSUFFICIENT, RECOMMENDATIONS, REJECT
+from .fairness import history_only, protected_terms, strip_protected_sentences
 
 CONFIDENCE = ("LOW", "MEDIUM", "HIGH")
 FINDING_TYPES = ("SUPPORTS", "CONTRADICTS", "MISSING", "CONCERN")
@@ -97,6 +98,8 @@ def validate_review(
 
     findings: list[dict[str, Any]] = []
     dropped = 0
+    biased: set[str] = set()
+    history_based = 0
     ungrounded = False
     for item in data.get("findings") or []:
         if not isinstance(item, dict) or len(findings) >= MAX_FINDINGS:
@@ -107,13 +110,32 @@ def validate_review(
         if kind not in FINDING_TYPES or not evidence or not text:
             dropped += 1
             continue
+        terms = protected_terms(text)
+        if terms:  # a personal trait is never evidence (bias guard)
+            biased.update(terms)
+            continue
+        if kind in ("CONTRADICTS", "CONCERN") and history_only(evidence):
+            history_based += 1
+            continue
         text, changed = ground_text(text, allowed)
         ungrounded = ungrounded or changed
         findings.append({"type": kind, "text": text, "evidence": sorted(set(evidence))})
     if dropped:
         notes.append(f"{dropped} finding(s) without a valid evidence reference were removed.")
+    if history_based:
+        notes.append(f"{history_based} concern(s) based only on earlier claims were removed: claim history is context.")
 
     summary, changed = ground_text(clean_text(data.get("summary"), MAX_SUMMARY_CHARS), allowed)
+    summary_terms = protected_terms(summary)
+    if summary_terms:
+        biased.update(summary_terms)
+        summary, _ = strip_protected_sentences(summary)
+        summary = summary or "The summary referred to a personal trait and was removed; see the findings."
+    if biased:
+        notes.append(
+            "Text that referred to a personal trait (" + ", ".join(sorted(biased)) + ") was removed: "
+            "personal traits are never a reason."
+        )
     if ungrounded or changed:
         notes.append("Amounts that did not match the claim, the policy wording or a cited document were removed.")
 
@@ -123,6 +145,9 @@ def validate_review(
         recommendation = INSUFFICIENT
     if recommendation != INSUFFICIENT and not any(f["type"] != "MISSING" for f in findings):
         notes.append(f"{recommendation} was not supported by any evidence-backed finding.")
+        recommendation = INSUFFICIENT
+    if recommendation == REJECT and not any(f["type"] in ("CONTRADICTS", "CONCERN") for f in findings):
+        notes.append("REJECT needs a contradiction or concern backed by the documents, the claim or the wording.")
         recommendation = INSUFFICIENT
     confidence = str(data.get("confidence") or "").upper()
     if confidence not in CONFIDENCE:

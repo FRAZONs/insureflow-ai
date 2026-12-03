@@ -48,6 +48,24 @@ def test_upload_and_list_documents(app, client, submit, mock_policy, client_head
     assert (Path(app.config["STORAGE_LOCAL_ROOT"]) / key).read_bytes() == PDF
 
 
+def test_owner_and_admin_download_documents(client, submit, mock_policy, client_headers, admin_headers):
+    """FR-CLM-06: the claim's owner and ADMIN download a document as an attachment; others get 404."""
+    mock_policy()
+    claim_id = submit().get_json()["id"]
+    doc_id = _upload(client, claim_id, client_headers).get_json()["id"]
+    url = f"/api/claims/{claim_id}/documents/{doc_id}"
+    for headers in (client_headers, admin_headers):
+        resp = client.get(url, headers=headers)
+        assert resp.status_code == 200 and resp.data == PDF
+        assert resp.mimetype == "application/pdf"
+        assert resp.headers["Content-Disposition"].startswith("attachment")
+        assert resp.headers["Cache-Control"] == "private, no-store"
+    assert client.get(url, headers=auth_header(str(uuid.uuid4()), "CLIENT")).status_code == 404
+    assert client.get(url, headers=auth_header(str(uuid.uuid4()), "AGENT")).status_code == 403
+    assert client.get(url).status_code == 401
+    assert client.get(f"/api/claims/{claim_id}/documents/{uuid.uuid4()}", headers=admin_headers).status_code == 404
+
+
 def test_upload_rejects_bad_type_and_size(client, submit, mock_policy, client_headers):
     """FR-CLM-06 / FR-CUS-04: magic bytes checked (415), max 5 MB (413), file required (400)."""
     mock_policy()

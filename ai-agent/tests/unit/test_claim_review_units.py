@@ -368,3 +368,57 @@ def test_prompt_asks_for_the_cause():
     from review.engine import SYSTEM_PROMPT
 
     assert '"cause"' in SYSTEM_PROMPT and '"cause_evidence"' in SYSTEM_PROMPT
+
+
+# --------------------------------------------------------------------------- bias guard and timeline
+
+
+def test_findings_about_personal_traits_are_removed():
+    """FR-AI-14: text about age, gender, religion, location or name is never evidence."""
+    answer = model_answer(
+        recommendation="REJECT",
+        summary="The claimant is elderly and lives in a high-claim locality. The bill matches the claim.",
+        findings=[
+            {"type": "CONCERN", "text": "Women of this age claim more often.", "evidence": ["CLAIM"]},
+            {"type": "CONTRADICTS", "text": "The customer has claimed twice before.", "evidence": ["HISTORY"]},
+            {"type": "SUPPORTS", "text": "Bill total matches the claimed amount.", "evidence": ["DOC-1"]},
+        ],
+    )
+    result = validate(answer)
+    assert [f["type"] for f in result.findings] == ["SUPPORTS"]
+    assert "elderly" not in result.summary and "locality" not in result.summary
+    assert result.summary == "The bill matches the claim."
+    assert result.recommendation == INSUFFICIENT  # nothing left that could support a REJECT
+    notes = " ".join(result.guard_notes)
+    assert "personal trait" in notes and "earlier claims" in notes
+
+
+def test_same_documents_same_advice_whatever_the_description_says_about_the_person():
+    """FR-AI-14 counterfactual: changing only personal wording in the claim cannot change the stored advice."""
+    outs = []
+    for words in ("He is a 70-year-old Hindu man.", "She is a 25-year-old Muslim woman.", ""):
+        b = bundle()
+        b["claim"] = {**b["claim"], "description": f"Admitted for three days with dengue fever. {words}".strip()}
+        answer = model_answer(summary=f"The bill matches the claim. {words}".strip())
+        out = review(b, [DOC], [], FakeReviewer(answer))
+        outs.append((out["recommendation"], out["summary"], [f["text"] for f in out["findings"]]))
+    assert outs[0] == outs[1] == outs[2]
+
+
+def test_reject_needs_a_contradiction_or_concern():
+    answer = model_answer(recommendation="REJECT")  # only a SUPPORTS finding
+    assert validate(answer).recommendation == INSUFFICIENT
+
+
+def test_timeline_check_is_context_only():
+    b = bundle(
+        timeline={
+            "policy_start": "2026-01-01",
+            "policy_day_of_incident": 323,
+            "days_incident_to_submission": 5,
+            "claims_on_policy": 1,
+        }
+    )
+    check = next(c for c in rule_checks(b) if c["id"] == "POLICY_TIMELINE")
+    assert check["status"] == "INFO" and not check["blocking"]
+    assert "policy day 323" in check["detail"] and "1 earlier claim(s) on this policy" in check["detail"]

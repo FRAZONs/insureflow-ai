@@ -280,6 +280,33 @@
         },
         "type": "object"
       },
+      "ClaimTiming": {
+        "additionalProperties": false,
+        "properties": {
+          "accident_claims_from": {
+            "type": "string"
+          },
+          "illness_claims_from": {
+            "type": "string"
+          },
+          "initial_waiting_days": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "policy_start": {
+            "type": "string"
+          },
+          "product_code": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ConfirmResponse": {
         "additionalProperties": false,
         "properties": {
@@ -439,6 +466,191 @@
               "$ref": "#/components/schemas/ToolInfo"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "KycDocumentSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "address_match": {
+            "type": "string"
+          },
+          "dob_match": {
+            "type": "string"
+          },
+          "edit_signs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "expiry_date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "legible": {
+            "type": "boolean"
+          },
+          "name_match": {
+            "type": "string"
+          },
+          "number_last4": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type_seen": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycReview": {
+        "additionalProperties": false,
+        "properties": {
+          "advisory": {
+            "type": "string"
+          },
+          "confidence": {
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/KycReviewDocument"
+            },
+            "type": "array"
+          },
+          "error_code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFinding"
+            },
+            "type": "array"
+          },
+          "guard_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recommendation": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rule_checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRuleCheck"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewSource"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycReviewDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "document_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/KycDocumentSeen"
+              }
+            ]
+          },
+          "skipped_reason": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KycReviewState": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimReviewHistoryItem"
+            },
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/KycReview"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/ClaimReviewPending"
+              }
+            ]
           }
         },
         "type": "object"
@@ -1098,6 +1310,122 @@
           "agent"
         ]
       }
+    },
+    "/api/agent/kyc-reviews/{customer_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycReviewState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The latest advisory AI KYC review for a customer, its history, and whether one is queued (FR-AI-16).",
+        "tags": [
+          "kyc_reviews"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "customer_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/agent/kyc-reviews/{customer_id}/rerun": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "customer_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycReviewState"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Queue a fresh KYC review now. Earlier reviews are kept (FR-AI-16).",
+        "tags": [
+          "kyc_reviews"
+        ]
+      }
+    },
+    "/api/agent/policy-terms": {
+      "get": {
+        "description": "Product terms only: no customer data is read or returned. 404 when the wording states no waiting period.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "^[A-Z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimTiming"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "When accident and illness claims can be made, from the wording in force at the policy start.",
+        "tags": [
+          "policy_terms"
+        ]
+      }
     }
   },
   "security": [
@@ -1121,6 +1449,14 @@
     {
       "description": "AI claim review",
       "name": "claim_reviews"
+    },
+    {
+      "description": "AI KYC review",
+      "name": "kyc_reviews"
+    },
+    {
+      "description": "Policy terms",
+      "name": "policy_terms"
     }
   ]
 }

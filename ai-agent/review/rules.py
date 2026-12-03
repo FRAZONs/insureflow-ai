@@ -108,7 +108,25 @@ def rule_checks(bundle: dict[str, Any], waiting: dict[str, Any] | None = None) -
             "History alone is never a reason to reject.",
         )
     )
+    timeline = timeline_check(bundle.get("timeline"))
+    if timeline is not None:
+        checks.append(timeline)
     return checks
+
+
+def timeline_check(timeline: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Where the claim sits in the policy: policy day of the incident, reporting delay, claims on this policy."""
+    if not timeline:
+        return None
+    parts = []
+    if timeline.get("policy_start"):
+        parts.append(f"Policy started {timeline['policy_start']}")
+    if timeline.get("policy_day_of_incident") is not None:
+        parts.append(f"incident on policy day {timeline['policy_day_of_incident']}")
+    if timeline.get("days_incident_to_submission") is not None:
+        parts.append(f"reported {timeline['days_incident_to_submission']} day(s) after the incident")
+    parts.append(f"{int(timeline.get('claims_on_policy') or 0)} earlier claim(s) on this policy")
+    return _check("POLICY_TIMELINE", "Policy timeline (context only)", INFO, "; ".join(parts) + ".")
 
 
 def blocking_failures(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:

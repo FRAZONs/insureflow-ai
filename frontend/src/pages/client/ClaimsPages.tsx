@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { claimsApi, policiesApi } from '../../api/endpoints';
 import type { Claim } from '../../api/types';
 import { useUser } from '../../auth/AuthContext';
+import { ClaimDocuments } from '../../components/ClaimDocuments';
 import { ClaimTimeline } from '../../components/ClaimTimeline';
 import { Button, Card, DescriptionList, Field, Notice, PageHeader, Pager, StatusBadge, TableWrap } from '../../components/ui';
 import { ErrorMessage, QueryState } from '../../components/ui/QueryState';
@@ -313,7 +314,10 @@ function ClaimDetail({ claim: c }: { claim: Claim }) {
           </Link>
         </p>
         {c.documents && c.documents.length > 0 && (
-          <p className="mt-2 text-sm text-fg-muted">{c.documents.length} supporting document(s) attached.</p>
+          <div className="mt-3">
+            <h3 className="mb-1 text-sm font-medium text-fg">Supporting documents</h3>
+            <ClaimDocuments claim={c} />
+          </div>
         )}
         {canUpload && (
           <form

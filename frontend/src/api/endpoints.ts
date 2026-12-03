@@ -56,9 +56,10 @@ export const customersApi = {
   update: (id: string, body: Partial<CustomerCreate>) =>
     api<Customer>(`/api/customers/${id}`, { method: 'PATCH', body }),
   list: (query: Query = {}) => getPage<Customer>('/api/customers', query),
-  uploadDocument: (id: string, docType: string, file: File) => {
+  uploadDocument: (id: string, docType: string, file: File, idNumber?: string) => {
     const form = new FormData();
     form.append('doc_type', docType);
+    if (idNumber) form.append('id_number', idNumber);
     form.append('file', file);
     return api<CustomerDocument>(`/api/customers/${id}/documents`, { method: 'POST', body: form });
   },
@@ -95,6 +96,8 @@ export const quotesApi = {
 export const claimsApi = {
   create: (body: ClaimCreate) => api<Claim>('/api/claims', { method: 'POST', body }),
   get: (id: string) => api<Claim>(`/api/claims/${id}`),
+  documentPath: (id: string, docId: string) => `/api/claims/${id}/documents/${docId}`,
+  insights: (id: string) => api<ClaimInsights>(`/api/claims/${id}/insights`),
   list: (query: Query = {}) => getPage<Claim>('/api/claims', query),
   listForCustomer: (customerId: string, query: Query = {}) =>
     getPage<Claim>(`/api/claims/customer/${customerId}`, query),
@@ -131,3 +134,20 @@ export type StatArea = (typeof STAT_AREAS)[number];
 export const adminApi = {
   stats: (area: StatArea) => api<Stats>(`/api/admin/${area}/stats`),
 };
+
+// ---- claim insights (ADMIN; FR-CLM-10): timeline and fraud signals, for a human to weigh ----------
+export interface ClaimInsights {
+  claim_id: string;
+  timeline: {
+    policy_start: string | null;
+    policy_end: string | null;
+    incident_date: string;
+    policy_day_of_incident: number | null;
+    days_incident_to_submission: number;
+    claims_on_policy: number;
+    approved_on_policy: number;
+  };
+  signals: { code: string; label: string; detail: string; severity: 'INFO' | 'WARN' }[];
+  text_flags: string[];
+  note: string;
+}

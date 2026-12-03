@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from datetime import date
+
+from insureflow_common import patterns
 
 ROLE_CLIENT, ROLE_AGENT, ROLE_ADMIN = "CLIENT", "AGENT", "ADMIN"
 
@@ -69,24 +70,11 @@ def normalize_doc_type(doc_type: str) -> str:
     return DOC_TYPE_ALIASES.get(doc_type, doc_type)
 
 
-_ID_PATTERNS = {
-    "AADHAAR": re.compile(r"^[0-9]{12}$"),
-    "PAN": re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$"),
-}
-_GENERIC_ID = re.compile(r"^[A-Z0-9]{5,20}$")
-
-
 def id_number_issue(doc_type: str, raw: str) -> str | None:
-    """Validate an identity number for the document type (after removing spaces and dashes)."""
-    value = re.sub(r"[\s-]", "", raw).upper()
-    pattern = _ID_PATTERNS.get(doc_type, _GENERIC_ID)
-    return None if pattern.match(value) else "invalid format for document type"
+    """Validate an identity number for its document type: format, and the Aadhaar check digit (FR-CUS-04)."""
+    return patterns.id_number_issue(doc_type, raw)
 
 
 def mask_id_number(doc_type: str, raw: str) -> str:
     """FR-CUS-05: only the last 4 characters survive; the full number is never stored."""
-    value = re.sub(r"[\s-]", "", raw).upper()
-    last4 = value[-4:]
-    if doc_type == "AADHAAR":
-        return f"XXXX-XXXX-{last4}"
-    return "X" * max(len(value) - 4, 0) + last4
+    return patterns.mask_id_number(doc_type, raw)

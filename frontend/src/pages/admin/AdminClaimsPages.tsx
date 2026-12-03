@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { claimsApi } from '../../api/endpoints';
 import type { Claim, ClaimStatus } from '../../api/types';
+import { ClaimDocuments } from '../../components/ClaimDocuments';
+import { ClaimInsightsPanel } from '../../components/ClaimInsightsPanel';
 import { ClaimReviewPanel } from '../../components/ClaimReviewPanel';
 import { ClaimTimeline } from '../../components/ClaimTimeline';
 import { Button, Card, DescriptionList, Field, Notice, PageHeader, Pager, StatusBadge } from '../../components/ui';
@@ -86,7 +88,6 @@ export function AdminClaimDetailPage() {
                   ['Approved', c.approved_amount ? formatMoney(c.approved_amount) : '—'],
                   ['Customer', <span key="c" className="font-mono text-xs">{c.customer_id}</span>],
                   ['Policy', <span key="p" className="font-mono text-xs">{c.policy_id}</span>],
-                  ['Documents', String(c.documents?.length ?? 0)],
                 ]}
               />
               <p className="mt-3 whitespace-pre-wrap text-sm text-fg-soft">{c.description}</p>
@@ -94,6 +95,12 @@ export function AdminClaimDetailPage() {
             </Card>
             <Card title="Status history">
               <ClaimTimeline claim={c} />
+            </Card>
+            <Card title={`Supporting documents (${c.documents?.length ?? 0})`} className="xl:col-span-2">
+              <ClaimDocuments claim={c} />
+            </Card>
+            <Card title="Policy timeline and risk signals" className="xl:col-span-2">
+              <ClaimInsightsPanel claimId={c.id} />
             </Card>
             <Card title="AI review (advisory)" className="xl:col-span-2">
               <ClaimReviewPanel claimId={c.id} />

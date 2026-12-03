@@ -3,7 +3,7 @@
 This folder holds the **approved** insurance reference documents that the assistant may quote through the
 `search_knowledge_base` tool: product brochures, policy wordings, FAQs and underwriting guides.
 
-`demo/` holds a **synthetic demo knowledge base** (10 documents, added 2026-12-03 at the user's request):
+`demo/` holds a **synthetic demo knowledge base** (11 documents, added 2026-12-03 at the user's request):
 policy wordings for Health Silver (two versions, to show supersession), Health Gold and Car Comprehensive,
 brochures for term life, two-wheeler and travel, a claims FAQ, a buying/paying/cancelling FAQ and a
 STAFF-only underwriting guide. Every file says it is synthetic, has `approved_by: synthetic-demo-content`,

@@ -5,6 +5,7 @@ import { customersApi } from '../../api/endpoints';
 import type { Customer } from '../../api/types';
 import { Button, Card, DescriptionList, Field, Notice, PageHeader, Pager, StatusBadge, TableWrap } from '../../components/ui';
 import { ErrorMessage, QueryState } from '../../components/ui/QueryState';
+import { KycReviewPanel } from '../../components/KycReviewPanel';
 import { formatDate } from '../../lib/dates';
 
 const KYC = ['PENDING', 'NOT_STARTED', 'VERIFIED', 'REJECTED', ''];
@@ -149,7 +150,7 @@ function ReviewBody({ customer: c }: { customer: Customer }) {
             <li key={d.id} className="flex items-center justify-between gap-2 py-2">
               <span>
                 {d.doc_type}
-                {d.masked_number ? ` · ${d.masked_number}` : ''} <span className="text-fg-muted">{formatDate(d.uploaded_at ?? d.created_at)}</span>
+                {d.id_number_masked ? ` · ${d.id_number_masked}` : ''} <span className="text-fg-muted">{formatDate(d.uploaded_at ?? d.created_at)}</span>
               </span>
               <Button
                 variant="ghost"
@@ -163,6 +164,12 @@ function ReviewBody({ customer: c }: { customer: Customer }) {
             </li>
           ))}
         </ul>
+      )}
+      {docs.length > 0 && (
+        <section aria-label="AI document check" className="rounded-lg border border-white/10 p-3">
+          <h3 className="mb-2 font-medium text-fg">AI document check (advisory)</h3>
+          <KycReviewPanel customerId={c.id} />
+        </section>
       )}
       {decide.isSuccess && <Notice tone="success">KYC decision saved.</Notice>}
       <ErrorMessage error={decide.error} />

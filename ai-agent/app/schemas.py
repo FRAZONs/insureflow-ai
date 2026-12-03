@@ -199,3 +199,60 @@ class ClaimReviewStateSchema(Schema):
     latest = fields.Nested(ClaimReviewSchema, allow_none=True)
     history = fields.List(fields.Nested(ClaimReviewHistoryItemSchema))
     pending = fields.Nested(ClaimReviewPendingSchema, allow_none=True)
+
+
+class KycDocumentSeenSchema(Schema):
+    type_seen = fields.String()
+    name_match = fields.String()
+    dob_match = fields.String()
+    address_match = fields.String()
+    number_last4 = fields.String(allow_none=True)
+    expiry_date = fields.String(allow_none=True)
+    edit_signs = fields.List(fields.String())
+    legible = fields.Boolean()
+
+
+class KycReviewDocumentSchema(ReviewDocumentSchema):
+    seen = fields.Nested(KycDocumentSeenSchema, allow_none=True)
+
+
+class KycReviewSchema(Schema):
+    id = fields.String()
+    customer_id = fields.String()
+    status = fields.String()
+    recommendation = fields.String(allow_none=True)
+    confidence = fields.String(allow_none=True)
+    summary = fields.String(allow_none=True)
+    findings = fields.List(fields.Nested(ReviewFindingSchema))
+    rule_checks = fields.List(fields.Nested(ReviewRuleCheckSchema))
+    documents = fields.List(fields.Nested(KycReviewDocumentSchema))
+    sources = fields.List(fields.Nested(ReviewSourceSchema))
+    guard_notes = fields.List(fields.String())
+    mode = fields.String()
+    model = fields.String(allow_none=True)
+    trigger = fields.String()
+    error_code = fields.String(allow_none=True)
+    advisory = fields.String()
+    created_at = fields.String()
+
+
+class KycReviewStateSchema(Schema):
+    customer_id = fields.String()
+    latest = fields.Nested(KycReviewSchema, allow_none=True)
+    history = fields.List(fields.Nested(ClaimReviewHistoryItemSchema))
+    pending = fields.Nested(ClaimReviewPendingSchema, allow_none=True)
+
+
+class PolicyTermsQuerySchema(Schema):
+    product_code = fields.String(required=True, validate=[validate.Length(max=64), validate.Regexp(r"^[A-Z0-9_]+$")])
+    start_date = fields.Date(required=True)
+
+
+class ClaimTimingSchema(Schema):
+    product_code = fields.String()
+    policy_start = fields.String()
+    initial_waiting_days = fields.Integer()
+    accident_claims_from = fields.String()
+    illness_claims_from = fields.String()
+    source = fields.String()
+    note = fields.String()

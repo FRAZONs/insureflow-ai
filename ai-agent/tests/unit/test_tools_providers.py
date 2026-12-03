@@ -61,6 +61,40 @@ def test_search_filters_by_query_and_maps_card():
     assert not REG.get("search_insurance_products").run(ctx(FakeExecutor(err(503, "X"))), {}).ok
 
 
+def test_search_understands_everyday_words():
+    """FR-AI-03: "medical insurance" finds the health plans (filler words ignored, medical -> HEALTH)."""
+    search = REG.get("search_insurance_products")
+    ex = FakeExecutor(ok(PRODUCTS))
+    res = search.run(ctx(ex), {"query": "medical insurance"})
+    assert [i["code"] for i in res.card["items"]] == ["HEALTH_SILVER", "HEALTH_GOLD"]
+    assert ex.calls[0][3]["params"]["line"] == "HEALTH" and res.data["line_from_query"] == "HEALTH"
+    # The model's own line plus the same phrase (the call that returned 0 before).
+    res = search.run(ctx(FakeExecutor(ok(PRODUCTS))), {"line": "HEALTH", "query": "medical insurance plans"})
+    assert len(res.card["items"]) == 2 and "note" not in res.data
+
+
+def test_search_tolerates_typos():
+    """FR-AI-03: misspelt words still find the plans ("medicl insurence", "helth", "golld")."""
+    search = REG.get("search_insurance_products")
+    for query in ("medicl insurence", "helth plan", "hospitl cover"):
+        ex = FakeExecutor(ok(PRODUCTS))
+        res = search.run(ctx(ex), {"query": query})
+        assert ex.calls[0][3]["params"]["line"] == "HEALTH", query
+        assert len(res.card["items"]) == 2, query
+    res = search.run(ctx(FakeExecutor(ok(PRODUCTS))), {"line": "HEALTH", "query": "golld"})
+    assert [i["code"] for i in res.card["items"]] == ["HEALTH_GOLD"]
+    assert parse_line("need medicl cover") == "HEALTH" and parse_line("a bike") == "MOTOR"
+    assert parse_line("hello there") is None
+
+
+def test_search_text_that_matches_nothing_does_not_hide_the_line():
+    search = REG.get("search_insurance_products")
+    res = search.run(ctx(FakeExecutor(ok(PRODUCTS))), {"line": "HEALTH", "query": "family floater"})
+    assert len(res.card["items"]) == 2 and "all health products are listed" in res.data["note"]
+    res = search.run(ctx(FakeExecutor(ok(PRODUCTS))), {"query": "zzz"})
+    assert res.card["items"] == [] and res.summary == "0 product(s) found"
+
+
 def test_generate_quote_card_and_risk_hint():
     """FR-AI-03: quote card; RISK_INPUT_REQUIRED guides the model to ask the user."""
     spec = REG.get("generate_quote")
@@ -159,6 +193,7 @@ def test_policies_and_payments_cards():
         "status",
         "premium",
         "sum_insured",
+        "start_date",
         "end_date",
     }
     assert not REG.get("get_customer_policies").run(ctx(FakeExecutor(err(500, "E"))), {}).ok

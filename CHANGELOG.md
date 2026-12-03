@@ -4,7 +4,20 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Advisory AI KYC check (FR-AI-16, ADR-23).** After a KYC upload, `ai-agent-worker` reads the identity documents with approved KYC guidelines from the knowledge base and advises `VERIFY`, `REJECT` or `INSUFFICIENT_EVIDENCE` on the admin's customer page ("AI document check"). The model reports per document whether the type, name, date of birth and address match, the last 4 characters of the number, the expiry and signs of editing; rules decide what may be advised (`VERIFY` needs one fully matching identity document, `REJECT` a cited contradiction). Only the last 4 characters are kept. Append-only `kyc_reviews` (ai-agent migration 0005), audited; ADMIN `GET /api/agent/kyc-reviews/{customer_id}` and `POST .../rerun`. customer-service gains an outbox (migration 0002), the `kyc.document_uploaded` event, a `customer-worker` compose service, and `GET /internal/customers/{id}/kyc-bundle` and `.../documents/{doc_id}/content` for the `ai-agent` identity only. Synthetic STAFF guide `knowledge/demo/kyc-guidelines.md`. The admin's Verify / Reject stay the only decision.
+- **ID number and text patterns (FR-CUS-04/05).** `insureflow-common` 0.4.0 `patterns`: Aadhaar (12 digits, not starting 0/1, Verhoeff check digit), PAN (holder-type 4th letter), passport, driving licence, phone (Indian mobile or `+` international), and `scan_text` for instruction-like text and personal data with redaction; the log redactor also masks PANs. customer-service uses them for uploads and profiles; the KYC form asks for the document number (only the last 4 characters are stored) and checks it in the browser too.
+- **Bias guard for AI reviews (FR-AI-14).** Text about personal traits is removed from claim reviews and KYC checks (with a guard note), a finding based only on claim history cannot count against a claim, and `REJECT` without a contradicting finding becomes `INSUFFICIENT_EVIDENCE`. The claim description reaches the model PII-redacted, with flags for instruction-like text.
+- **Claim timeline and risk signals for the admin (FR-CLM-10).** claims-service `GET /api/claims/{id}/insights` (ADMIN): policy period, policy day of the incident, report delay, claims and approved amount on the policy, and signals (early claim, late report, near the limit, frequent claims, repeated amount, the same document file on another claim by SHA-256 (migration 0002), instruction-like text, personal data in text). Shown on the admin claim page; never sent to the AI.
+- **When you can claim (FR-AI-15).** `GET /api/agent/policy-terms?product_code&start_date` returns when accident and illness claims open, from the approved wording's waiting period. The customer's policy page shows it, the assistant's policy tool includes it per policy, and the claim review adds a policy-timeline check.
+- **Typo-tolerant product search (FR-AI-03).** "medicl", "helth" or "moter" find the right line (close matches against line keywords and product words).
+
+### Fixed
+
+- **KYC document numbers never showed (FR-CUS-05).** The frontend read `masked_number`; the API field is `id_number_masked`.
+- **Admins can open claim documents (FR-CLM-06).** claims-service adds `GET /api/claims/{id}/documents/{doc_id}` (the claim's owner or ADMIN; attachment, `no-store`; 404 for anyone else), like the KYC document download. The admin claim page lists the supporting documents with a View button, numbered `DOC-n` as in the AI review; the customer's claim page lists them too. Before, the admin saw only a document count.
+- **Assistant product search understood only exact words (FR-AI-03).** "medical insurance" returned 0 products because every word, including "insurance", had to appear in a product's text. Filler words are now ignored, everyday words pick the line (medical, mediclaim, hospital -> HEALTH; car, bike -> MOTOR; term plan -> LIFE; trip, abroad -> TRAVEL), any remaining word may match, and words that match nothing in a known line list the whole line with a note instead of nothing.
 
 ## [1.0.0] - 2026-12-03
 

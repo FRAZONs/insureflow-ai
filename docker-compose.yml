@@ -98,7 +98,7 @@ services:
     <<: *api
     image: ${IMAGE_REGISTRY:-insureflow}/customer-service:${IMAGE_TAG:-dev}
     build: { context: ., dockerfile: services/customer-service/Dockerfile }
-    environment:
+    environment: &customer-env
       <<: *service-env
       PORT: "5002"
       DATABASE_URL: postgresql+psycopg://customer_svc:${CUSTOMER_DB_PASSWORD}@postgres:5432/customer_db
@@ -110,6 +110,18 @@ services:
     volumes:
       - customer-uploads:/data/uploads
     command: *serve
+
+  # Outbox relay: publishes kyc.document_uploaded for the AI KYC review (ADR-23).
+  customer-worker:
+    image: ${IMAGE_REGISTRY:-insureflow}/customer-service:${IMAGE_TAG:-dev}
+    build: { context: ., dockerfile: services/customer-service/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      customer-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *customer-env
+    command: ["flask", "worker"]
+    healthcheck: { disable: true }
 
   policy-service:
     <<: *api
@@ -239,6 +251,7 @@ services:
     depends_on:
       ai-agent: { condition: service_healthy }
       claims-service: { condition: service_healthy }
+      customer-service: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
     environment:
       <<: *service-env
@@ -255,6 +268,8 @@ services:
       AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT: ${AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT:-}
       # Seconds to wait after the last claim event before reviewing, so a burst of uploads gives one review.
       CLAIM_REVIEW_DEBOUNCE_SECONDS: ${CLAIM_REVIEW_DEBOUNCE_SECONDS:-30}
+      # Same for KYC uploads (AI KYC review, ADR-23).
+      KYC_REVIEW_DEBOUNCE_SECONDS: ${KYC_REVIEW_DEBOUNCE_SECONDS:-20}
     command: ["flask", "claim-review", "worker"]
     healthcheck: { disable: true }
 

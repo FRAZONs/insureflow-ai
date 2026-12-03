@@ -277,6 +277,33 @@
         },
         "type": "object"
       },
+      "ClaimInsights": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimSignal"
+            },
+            "type": "array"
+          },
+          "text_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/ClaimTimeline"
+          }
+        },
+        "type": "object"
+      },
       "ClaimPage": {
         "additionalProperties": false,
         "properties": {
@@ -297,6 +324,56 @@
           },
           "total": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimSignal": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "severity": {
+            "description": "INFO or WARN",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimTimeline": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_on_policy": {
+            "description": "paise",
+            "type": "integer"
+          },
+          "claims_on_policy": {
+            "type": "integer"
+          },
+          "days_incident_to_submission": {
+            "type": "integer"
+          },
+          "incident_date": {
+            "type": "string"
+          },
+          "policy_day_of_incident": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "policy_end": {
+            "nullable": true,
+            "type": "string"
+          },
+          "policy_start": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -538,6 +615,9 @@
           },
           "previous_claims": {
             "$ref": "#/components/schemas/ReviewPreviousClaims"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/ClaimTimeline"
           }
         },
         "type": "object"
@@ -556,6 +636,12 @@
           },
           "description": {
             "type": "string"
+          },
+          "description_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
@@ -1215,6 +1301,76 @@
           "claims"
         ]
       }
+    },
+    "/api/claims/{claim_id}/documents/{document_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The document file (Content-Disposition: attachment)"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Download one supporting document: the claim's owner or ADMIN (FR-CLM-06).",
+        "tags": [
+          "claims"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "document_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/claims/{claim_id}/insights": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimInsights"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Policy timeline and fraud signals for the administrator (FR-CLM-10). Signals never decide a claim.",
+        "tags": [
+          "claims"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/claims/{claim_id}/status": {
       "parameters": [

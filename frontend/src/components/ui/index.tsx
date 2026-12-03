@@ -113,6 +113,7 @@ const DOTS: Record<Tone, string> = {
 
 const STATUS_TONE: Record<string, Tone> = {
   ACCEPT: 'green',
+  VERIFY: 'green',
   REJECT: 'red',
   INSUFFICIENT_EVIDENCE: 'amber',
   ACTIVE: 'green',

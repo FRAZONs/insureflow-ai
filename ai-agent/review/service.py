@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from flask import current_app
@@ -19,10 +19,11 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.extensions import db
-from app.models import ClaimReview, ClaimReviewRequest, KnowledgeDocument
+from app.models import ClaimReview, ClaimReviewRequest
 from harness import audit
 from insureflow_common.errors import AppError
 from providers.base import ProviderError
+from rag.terms import claim_timing
 
 from . import claims_client
 from .engine import LoadedDocument, review
@@ -171,26 +172,10 @@ def waiting_terms(bundle: dict[str, Any]) -> dict[str, Any] | None:
     no wording in force then carries one: the rule is skipped rather than guessed.
     """
     policy = bundle.get("policy") or {}
-    code, start = policy.get("product_code"), policy.get("start_date")
-    if not code or not start:
+    timing = claim_timing(policy.get("product_code"), policy.get("start_date"))
+    if timing is None:
         return None
-    on = date.fromisoformat(start)
-    row = db.session.execute(
-        select(KnowledgeDocument)
-        .where(
-            KnowledgeDocument.product_code == code,
-            KnowledgeDocument.doc_type == "POLICY_WORDING",
-            KnowledgeDocument.status == "ACTIVE",
-            KnowledgeDocument.initial_waiting_days.is_not(None),
-            KnowledgeDocument.effective_from <= on,
-            (KnowledgeDocument.effective_to.is_(None)) | (KnowledgeDocument.effective_to >= on),
-        )
-        .order_by(KnowledgeDocument.effective_from.desc(), KnowledgeDocument.created_at.desc())
-        .limit(1)
-    ).scalar_one_or_none()
-    if row is None:
-        return None
-    return {"days": row.initial_waiting_days, "source": f"{row.title} v{row.version}"}
+    return {"days": timing["initial_waiting_days"], "source": timing["source"]}
 
 
 def run_review(claim_id: uuid.UUID, trigger: str) -> ClaimReview | None:

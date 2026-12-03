@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -25,11 +26,13 @@ from insureflow_common.errors import (
 from insureflow_common.events import add_event
 from insureflow_common.models import record_audit
 from insureflow_common.pagination import paginate
+from insureflow_common.patterns import scan_text
 from insureflow_common.storage import get_storage, read_validated_upload
 
 from ..clients import policy_client
 from ..domain import DomainError, InvalidDecision, InvalidTransition
 from ..domain import claim_state as sm
+from ..domain import signals as sig
 from ..domain.eligibility import eligibility_problems, format_claim_number, is_owner, remaining_sum_insured
 from ..extensions import db
 from ..models import CLAIM_NUMBER_SEQ, AuditLog, Claim, ClaimDocument, ClaimHistory, OutboxEvent, money
@@ -422,6 +425,7 @@ def add_document(principal: Principal, claim_id: uuid.UUID, file_storage, docume
         mime_type=mime,
         size_bytes=len(data),
         storage_key=key,
+        sha256=hashlib.sha256(data).hexdigest(),
         uploaded_by=principal.sub,
     )
     db.session.add(document)
@@ -457,6 +461,27 @@ def list_documents(principal: Principal, claim_id: uuid.UUID) -> list[ClaimDocum
             select(ClaimDocument).where(ClaimDocument.claim_id == claim.id).order_by(ClaimDocument.created_at)
         ).scalars()
     )
+
+
+DOWNLOAD_EXTENSIONS = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
+
+
+def load_document(
+    principal: Principal, claim_id: uuid.UUID, document_id: uuid.UUID
+) -> tuple[ClaimDocument, bytes, str]:
+    """FR-CLM-06: one document's row, bytes and a safe filename, for the claim's owner or ADMIN (404 otherwise)."""
+    claim = get_claim(principal, claim_id)
+    document = db.session.execute(
+        select(ClaimDocument).where(ClaimDocument.id == document_id, ClaimDocument.claim_id == claim.id)
+    ).scalar_one_or_none()
+    if document is None:
+        raise NotFound("Document not found.", code="DOCUMENT_NOT_FOUND")
+    try:
+        data = get_storage(current_app).load(document.storage_key)
+    except FileNotFoundError as exc:
+        raise NotFound("Document not found.", code="DOCUMENT_NOT_FOUND") from exc
+    filename = f"{document.document_type.lower()}-{document.id}{DOWNLOAD_EXTENSIONS.get(document.mime_type, '')}"
+    return document, data, filename
 
 
 # --------------------------------------------------------------------------- AI review material (ADR-22)
@@ -498,6 +523,79 @@ def _previous_claims(claim: Claim) -> dict[str, Any]:
     }
 
 
+def _other_claims(claim: Claim) -> list[sig.OtherClaim]:
+    rows = db.session.execute(
+        select(Claim).where(Claim.customer_id == claim.customer_id, Claim.id != claim.id).order_by(Claim.created_at)
+    ).scalars()
+    return [
+        sig.OtherClaim(
+            claim_number=o.claim_number,
+            same_policy=o.policy_id == claim.policy_id,
+            claim_type=o.claim_type,
+            claimed_amount=o.claimed_amount,
+            incident_date=o.incident_date,
+            submitted_on=o.created_at.date(),
+            status=o.status,
+        )
+        for o in rows
+    ]
+
+
+def _duplicate_documents(claim: Claim) -> list[str]:
+    """Claim numbers of other claims (any customer) that carry a byte-identical document."""
+    hashes = [d.sha256 for d in claim.documents if d.sha256]
+    if not hashes:
+        return []
+    rows = db.session.execute(
+        select(Claim.claim_number)
+        .join(ClaimDocument, ClaimDocument.claim_id == Claim.id)
+        .where(ClaimDocument.sha256.in_(hashes), Claim.id != claim.id)
+        .distinct()
+        .order_by(Claim.claim_number)
+    ).scalars()
+    return list(rows)
+
+
+def _insights(claim: Claim, policy: Any) -> dict[str, Any]:
+    others = _other_claims(claim)
+    approved = approved_total(claim.policy_id, exclude_claim_id=claim.id)
+    start = policy.start_date if policy is not None else None
+    remaining = remaining_sum_insured(policy.sum_insured, approved) if policy is not None else None
+    submitted = claim.created_at.date()
+    scan = scan_text(claim.description)
+    return {
+        "timeline": sig.timeline(
+            policy_start=start,
+            policy_end=policy.end_date if policy is not None else None,
+            incident_date=claim.incident_date,
+            submitted_on=submitted,
+            others=others,
+            approved_on_policy=approved,
+        ),
+        "signals": sig.fraud_signals(
+            claim_type=claim.claim_type,
+            claimed_amount=claim.claimed_amount,
+            remaining_sum_insured=remaining,
+            policy_start=start,
+            incident_date=claim.incident_date,
+            submitted_on=submitted,
+            others=others,
+            duplicate_documents=_duplicate_documents(claim),
+            text_flags=scan.flags,
+        ),
+        "text_flags": scan.flags,
+    }
+
+
+def claim_insights(principal: Principal, claim_id: uuid.UUID) -> dict[str, Any]:
+    """FR-CLM-10: policy timeline and fraud signals for the claims administrator (signals only, never a decision)."""
+    if principal.role != ROLE_ADMIN:
+        raise Forbidden()
+    claim = _load(claim_id)
+    policy = policy_client.get_policy(claim.policy_id)
+    return {"claim_id": str(claim.id), **_insights(claim, policy), "note": sig.NOTE}
+
+
 def review_bundle(principal: Principal, claim_id: uuid.UUID) -> dict[str, Any]:
     """FR-AI-13: what the AI claim reviewer may see. No customer identity (name, contact, KYC, customer_id).
 
@@ -536,7 +634,9 @@ def review_bundle(principal: Principal, claim_id: uuid.UUID) -> dict[str, Any]:
             "claim_number": claim.claim_number,
             "claim_type": claim.claim_type,
             "incident_date": claim.incident_date.isoformat(),
-            "description": claim.description,
+            # Personal data in the customer's text never reaches the model (FR-AI-13); flags say what was removed.
+            "description": scan_text(claim.description).redacted,
+            "description_flags": scan_text(claim.description).flags,
             "claimed_amount": claim.claimed_money,
             "status": claim.status,
             "submitted_on": claim.created_at.date().isoformat(),
@@ -555,6 +655,8 @@ def review_bundle(principal: Principal, claim_id: uuid.UUID) -> dict[str, Any]:
             for document in claim.documents
         ],
         "previous_claims": _previous_claims(claim),
+        # Dates only; fraud signals are for the administrator and are deliberately not sent to the AI reviewer.
+        "timeline": _insights(claim, policy)["timeline"],
     }
 
 

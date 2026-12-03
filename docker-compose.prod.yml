@@ -30,6 +30,7 @@ services:
     ports: !reset []
   identity-service: *prod-app
   customer-service: *prod-app
+  customer-worker: *prod-app
   policy-service: *prod-app
   policy-worker: *prod-app
   quote-service: *prod-app

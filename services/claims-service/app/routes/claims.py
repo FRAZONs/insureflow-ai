@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from flask import url_for
+import io
+
+from flask import send_file, url_for
 from flask_smorest import Blueprint
 
 from insureflow_common.auth import current_principal, require_roles
@@ -10,6 +12,7 @@ from insureflow_common.auth import current_principal, require_roles
 from ..schemas import (
     ClaimCreateSchema,
     ClaimDetailSchema,
+    ClaimInsightsSchema,
     ClaimListQuerySchema,
     ClaimPageSchema,
     ClaimUpdateSchema,
@@ -60,6 +63,14 @@ def get_claim(claim_id):
     return claims_service.get_claim(current_principal(), claim_id)
 
 
+@blp.route("/<uuid:claim_id>/insights", methods=["GET"])
+@require_roles("ADMIN")
+@blp.response(200, ClaimInsightsSchema)
+def get_insights(claim_id):
+    """Policy timeline and fraud signals for the administrator (FR-CLM-10). Signals never decide a claim."""
+    return claims_service.claim_insights(current_principal(), claim_id)
+
+
 @blp.route("/<uuid:claim_id>", methods=["PATCH"])
 @require_roles("CLIENT")
 @blp.arguments(ClaimUpdateSchema)
@@ -94,3 +105,15 @@ def upload_document(files, form, claim_id):
 def list_documents(claim_id):
     """Document metadata for a claim."""
     return claims_service.list_documents(current_principal(), claim_id)
+
+
+@blp.route("/<uuid:claim_id>/documents/<uuid:document_id>", methods=["GET"])
+@require_roles("CLIENT", "ADMIN")
+@blp.alt_response(200, description="The document file (Content-Disposition: attachment)", success=True)
+def download_document(claim_id, document_id):
+    """Download one supporting document: the claim's owner or ADMIN (FR-CLM-06)."""
+    document, data, filename = claims_service.load_document(current_principal(), claim_id, document_id)
+    response = send_file(io.BytesIO(data), mimetype=document.mime_type, as_attachment=True, download_name=filename)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
+    return response

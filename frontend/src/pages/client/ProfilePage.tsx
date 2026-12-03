@@ -11,6 +11,7 @@ import { Button, Card, DescriptionList, Field, Notice, PageHeader, StatusBadge }
 import { ErrorMessage, QueryState } from '../../components/ui/QueryState';
 import { useMyCustomer } from '../../hooks/useCustomer';
 import { formatDate } from '../../lib/dates';
+import { NUMBERED_DOC_TYPES, idNumberIssue, phoneIssue } from '../../lib/idPatterns';
 
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
 const INCOME_BANDS = ['BELOW_5L', '5L_10L', '10L_25L', 'ABOVE_25L'] as const;
@@ -32,7 +33,13 @@ const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const profileSchema = z.object({
   full_name: z.string().trim().min(2, 'Enter your full name').max(120),
   email: z.string().trim().email('Enter a valid email'),
-  phone: z.string().trim().regex(/^\+?\d{10,15}$/, 'Enter 10–15 digits, optionally starting with +'),
+  phone: z
+    .string()
+    .trim()
+    .superRefine((v, ctx) => {
+      const issue = phoneIssue(v);
+      if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, message: issue });
+    }),
   date_of_birth: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth')
@@ -46,7 +53,7 @@ const profileSchema = z.object({
     line2: z.string().trim().max(200).optional(),
     city: z.string().trim().min(2, 'Enter a city').max(100),
     state: z.string().trim().min(2, 'Enter a state').max(100),
-    pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must be 6 digits'),
+    pincode: z.string().trim().regex(/^[1-9]\d{5}$/, 'Pincode must be 6 digits and not start with 0'),
   }),
 });
 type ProfileValues = z.infer<typeof profileSchema>;
@@ -223,7 +230,7 @@ function EditProfile({ customer, onDone }: { customer: Customer; onDone: () => v
         <input id="edit_full_name" className="input" required minLength={2} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
       </Field>
       <Field id="edit_phone" label="Phone">
-        <input id="edit_phone" className="input" pattern="\+?\d{10,15}" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <input id="edit_phone" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
       </Field>
       <Field id="edit_occupation" label="Occupation">
         <input id="edit_occupation" className="input" value={form.occupation} onChange={(e) => setForm({ ...form, occupation: e.target.value })} />
@@ -265,10 +272,16 @@ function KycCard({ customer }: { customer: Customer }) {
   const [docType, setDocType] = useState<string>('PAN');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [idNumber, setIdNumber] = useState('');
+  const [idTouched, setIdTouched] = useState(false);
+  const needsNumber = NUMBERED_DOC_TYPES.includes(docType);
+  const idIssue = needsNumber ? idNumberIssue(docType, idNumber) : null;
   const upload = useMutation({
-    mutationFn: () => customersApi.uploadDocument(customer.id, docType, file as File),
+    mutationFn: () => customersApi.uploadDocument(customer.id, docType, file as File, needsNumber ? idNumber.trim() : undefined),
     onSuccess: () => {
       setFile(null);
+      setIdNumber('');
+      setIdTouched(false);
       qc.invalidateQueries({ queryKey: ['customer', customer.id] });
     },
   });
@@ -303,7 +316,7 @@ function KycCard({ customer }: { customer: Customer }) {
             <li key={d.id} className="flex items-center justify-between gap-2 py-2">
               <span>
                 {d.doc_type}
-                {d.masked_number ? ` · ${d.masked_number}` : ''}{' '}
+                {d.id_number_masked ? ` · ${d.id_number_masked}` : ''}{' '}
                 <span className="text-fg-muted">{formatDate(d.uploaded_at ?? d.created_at)}</span>
               </span>
               <button
@@ -323,7 +336,8 @@ function KycCard({ customer }: { customer: Customer }) {
           className="mt-3 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (file) upload.mutate();
+            setIdTouched(true);
+            if (file && !idIssue) upload.mutate();
           }}
         >
           <ErrorMessage error={upload.error} />
@@ -337,6 +351,22 @@ function KycCard({ customer }: { customer: Customer }) {
               ))}
             </select>
           </Field>
+          {needsNumber && (
+            <Field
+              id="kyc_id_number"
+              label="Document number (only the last 4 characters are stored)"
+              error={idTouched && idIssue ? idIssue : undefined}
+            >
+              <input
+                id="kyc_id_number"
+                className="input"
+                autoComplete="off"
+                value={idNumber}
+                onChange={(e) => setIdNumber(e.target.value)}
+                onBlur={() => setIdTouched(true)}
+              />
+            </Field>
+          )}
           <Field id="kyc_file" label="File (PDF, JPEG or PNG, max 5 MB)" error={fileError ?? undefined}>
             <input
               id="kyc_file"
@@ -346,7 +376,7 @@ function KycCard({ customer }: { customer: Customer }) {
               onChange={(e) => onFile(e.target.files?.[0] ?? null)}
             />
           </Field>
-          <Button type="submit" disabled={!file} loading={upload.isPending}>
+          <Button type="submit" disabled={!file || (idTouched && !!idIssue)} loading={upload.isPending}>
             Upload document
           </Button>
         </form>
