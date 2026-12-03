@@ -4,14 +4,15 @@ title: Health Silver policy wording
 doc_type: POLICY_WORDING
 category: HEALTH
 product_code: HEALTH_SILVER
-version: 2026.1
+version: 2026.2
+initial_waiting_days: 30
 effective_from: 2026-04-01
 access_scope: PUBLIC
 approved_by: synthetic-demo-content
 ---
 # About this document
 
-Synthetic demonstration content for the InsureFlow AI demo platform. Health Silver is not a real insurance product and this wording is not an offer of insurance. Version 2026.1 replaces version 2025.1 for policies starting on or after 1 April 2026.
+Synthetic demonstration content for the InsureFlow AI demo platform. Health Silver is not a real insurance product and this wording is not an offer of insurance. Version 2026.2 replaces version 2025.2 for policies starting on or after 1 April 2026.
 
 # Who can buy Health Silver
 

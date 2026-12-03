@@ -4,7 +4,8 @@ title: Health Gold policy wording
 doc_type: POLICY_WORDING
 category: HEALTH
 product_code: HEALTH_GOLD
-version: 2026.1
+version: 2026.2
+initial_waiting_days: 30
 effective_from: 2026-04-01
 access_scope: PUBLIC
 approved_by: synthetic-demo-content

@@ -287,3 +287,84 @@ def test_only_the_claims_product_wording_and_neutral_guidance_are_used():
     assert relevant_passage(p(None, "GENERAL"), "HEALTH_SILVER", "HEALTH")
     assert relevant_passage(p(None, "HEALTH"), "HEALTH_SILVER", "HEALTH")
     assert not relevant_passage(p(None, "TRAVEL"), "HEALTH_SILVER", "HEALTH")
+
+
+# --------------------------------------------------------------------------- waiting period
+
+WAITING = {"days": 30, "source": "Health Silver wording v2026.2"}
+
+
+def early(**claim):
+    """Incident on day 5 of a policy that started 2026-11-15."""
+    b = bundle()
+    b["policy"] = {**b["policy"], "start_date": "2026-11-15"}
+    b["claim"] = {**b["claim"], "incident_date": "2026-11-20", **claim}
+    return b
+
+
+def waiting_check(out_or_checks):
+    checks = out_or_checks["rule_checks"] if isinstance(out_or_checks, dict) else out_or_checks
+    return next(c for c in checks if c["id"] == "WAITING_PERIOD")
+
+
+def test_waiting_period_check_counts_policy_days():
+    """FR-AI-13: day of the policy against the wording's illness waiting period."""
+    inside = waiting_check(rule_checks(early(), WAITING))
+    assert inside["status"] == WARN and "day 5" in inside["detail"] and "30-day" in inside["detail"]
+    assert not inside["blocking"]
+    after = waiting_check(rule_checks(bundle(), WAITING))  # policy from 2026-01-01, incident 2026-11-20
+    assert after["status"] == PASS and "has passed" in after["detail"]
+    assert all(c["id"] != "WAITING_PERIOD" for c in rule_checks(early()))  # no wording terms: no check
+
+
+def test_waiting_period_check_skipped_when_incident_is_outside_cover():
+    b = early(eligibility_problems=None)
+    b["eligibility_problems"] = [{"field": "incident_date", "issue": "outside coverage period"}]
+    assert all(c["id"] != "WAITING_PERIOD" for c in rule_checks(b, WAITING))
+
+
+def test_cause_needs_document_backing():
+    """FR-AI-13: an ACCIDENT cause needs a document; ILLNESS a document or the claim; else UNKNOWN."""
+    assert validate(model_answer(cause="ILLNESS", cause_evidence=["CLAIM"])).cause == "ILLNESS"
+    accident = validate(model_answer(cause="ACCIDENT", cause_evidence=["DOC-1"]))
+    assert accident.cause == "ACCIDENT" and accident.cause_evidence == ["DOC-1"]
+    unbacked = validate(model_answer(cause="ACCIDENT", cause_evidence=["CLAIM", "KB-made-up"]))
+    assert unbacked.cause == "UNKNOWN" and unbacked.guard_notes
+    assert validate(model_answer(cause="SOMETHING")).cause == "UNKNOWN"
+    assert validate(model_answer()).cause == "UNKNOWN"
+
+
+def test_illness_inside_the_waiting_period_is_rejected_whatever_the_model_says():
+    """FR-AI-13: dengue on day 5 of a 30-day illness waiting period gives REJECT, not the model's ACCEPT."""
+    out = review(early(), [DOC], [], FakeReviewer(model_answer(cause="ILLNESS", cause_evidence=["DOC-1"])), WAITING)
+    check = waiting_check(out)
+    assert check["status"] == FAIL and check["blocking"] and "illness" in check["detail"]
+    assert out["recommendation"] == REJECT and out["suggested_amount"] is None
+    assert "Initial waiting period" in out["summary"]
+
+
+def test_accident_inside_the_waiting_period_keeps_the_model_advice():
+    answer = model_answer(cause="ACCIDENT", cause_evidence=["DOC-1"])
+    out = review(early(), [DOC], [], FakeReviewer(answer), WAITING)
+    assert waiting_check(out)["status"] == PASS
+    assert out["recommendation"] == ACCEPT
+
+
+def test_unknown_cause_inside_the_waiting_period_is_never_accept():
+    out = review(early(), [DOC], [], FakeReviewer(model_answer()), WAITING)
+    assert waiting_check(out)["status"] == WARN
+    assert out["recommendation"] == INSUFFICIENT and out["suggested_amount"] is None
+    assert any("waiting period" in n for n in out["guard_notes"])
+    rules_only = review(early(), [DOC], [], None, WAITING)
+    assert rules_only["recommendation"] == INSUFFICIENT and waiting_check(rules_only)["status"] == WARN
+
+
+def test_after_the_waiting_period_the_cause_does_not_matter():
+    out = review(bundle(), [DOC], [], FakeReviewer(model_answer(cause="ILLNESS", cause_evidence=["DOC-1"])), WAITING)
+    assert waiting_check(out)["status"] == PASS and out["recommendation"] == ACCEPT
+
+
+def test_prompt_asks_for_the_cause():
+    from review.engine import SYSTEM_PROMPT
+
+    assert '"cause"' in SYSTEM_PROMPT and '"cause_evidence"' in SYSTEM_PROMPT

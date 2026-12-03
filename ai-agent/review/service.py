@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from flask import current_app
@@ -19,7 +19,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.extensions import db
-from app.models import ClaimReview, ClaimReviewRequest
+from app.models import ClaimReview, ClaimReviewRequest, KnowledgeDocument
 from harness import audit
 from insureflow_common.errors import AppError
 from providers.base import ProviderError
@@ -164,6 +164,35 @@ def _policy_passages(bundle: dict[str, Any]) -> list[Any]:
     return list(seen.values())[:MAX_PASSAGES]
 
 
+def waiting_terms(bundle: dict[str, Any]) -> dict[str, Any] | None:
+    """The illness waiting period from the product's policy wording in force on the policy start date.
+
+    Read from the approved wording's front matter (``initial_waiting_days``), never from retrieved text. None when
+    no wording in force then carries one: the rule is skipped rather than guessed.
+    """
+    policy = bundle.get("policy") or {}
+    code, start = policy.get("product_code"), policy.get("start_date")
+    if not code or not start:
+        return None
+    on = date.fromisoformat(start)
+    row = db.session.execute(
+        select(KnowledgeDocument)
+        .where(
+            KnowledgeDocument.product_code == code,
+            KnowledgeDocument.doc_type == "POLICY_WORDING",
+            KnowledgeDocument.status == "ACTIVE",
+            KnowledgeDocument.initial_waiting_days.is_not(None),
+            KnowledgeDocument.effective_from <= on,
+            (KnowledgeDocument.effective_to.is_(None)) | (KnowledgeDocument.effective_to >= on),
+        )
+        .order_by(KnowledgeDocument.effective_from.desc(), KnowledgeDocument.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    return {"days": row.initial_waiting_days, "source": f"{row.title} v{row.version}"}
+
+
 def run_review(claim_id: uuid.UUID, trigger: str) -> ClaimReview | None:
     """Fetch, review and store. ``None`` when the claim is gone or already decided (nothing to advise)."""
     started = time.perf_counter()
@@ -175,7 +204,7 @@ def run_review(claim_id: uuid.UUID, trigger: str) -> ClaimReview | None:
     passages = _policy_passages(bundle)
     runtime = current_app.extensions["agent_runtime"]
     provider = runtime.provider if runtime.mode == "live" else None
-    values = review(bundle, docs, passages, provider)
+    values = review(bundle, docs, passages, provider, waiting_terms(bundle))
     latency = int((time.perf_counter() - started) * 1000)
     row = ClaimReview(
         claim_id=claim_id,

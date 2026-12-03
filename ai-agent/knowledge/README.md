@@ -26,8 +26,12 @@ approved in a separate folder and ingest that folder; withdraw the demo document
 
 ## File format
 
+`initial_waiting_days` is the illness waiting period of a product's policy wording. The claim review's
+waiting-period rule (FR-AI-13) reads it from the wording in force on the policy start date, never from
+retrieved text. Changing it needs a new version, like any other change.
+
 UTF-8 `.md` or `.txt`, at most 2 MB, starting with a front-matter block. Every key below except
-`product_code` and `effective_to` is required; unknown keys are rejected.
+`product_code`, `effective_to` and `initial_waiting_days` is required; unknown keys are rejected.
 
 ```text
 ---
@@ -36,9 +40,10 @@ title: Health Silver policy wording
 doc_type: POLICY_WORDING              # BROCHURE | POLICY_WORDING | FAQ | UNDERWRITING_GUIDE
 category: HEALTH                      # LIFE | HEALTH | MOTOR | TRAVEL | GENERAL
 product_code: HEALTH_SILVER           # optional, UPPER_SNAKE_CASE
-version: 2026.1
+version: 2026.2
 effective_from: 2026-04-01
 effective_to: 2027-03-31              # optional
+initial_waiting_days: 30              # optional; POLICY_WORDING with a product_code only, 0 to 3650
 access_scope: PUBLIC                  # PUBLIC | STAFF
 approved_by: product-compliance       # who approved it for the assistant
 ---
@@ -54,7 +59,7 @@ Body text in Markdown. Headings become the "section" shown in citations.
 flask --app wsgi knowledge ingest knowledge/ --dry-run   # validate only
 flask --app wsgi knowledge ingest knowledge/
 flask --app wsgi knowledge list
-flask --app wsgi knowledge withdraw health-silver-wording [--version 2026.1]
+flask --app wsgi knowledge withdraw health-silver-wording [--version 2026.2]
 
 # compose (this folder is mounted read-only at /knowledge)
 docker compose exec ai-agent flask knowledge ingest /knowledge/demo    # the synthetic demo set

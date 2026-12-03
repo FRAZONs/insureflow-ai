@@ -36,6 +36,8 @@ approved_by: test-suite
 """
 BODY = "# Waiting periods\n\nFictional rule: the test waiting period is thirty days for test conditions.\n"
 
+WORDING = "doc_type: POLICY_WORDING\nproduct_code: P1"
+
 
 def doc(front: str = FM, body: str = BODY) -> str:
     return front + body
@@ -67,6 +69,9 @@ def test_parse_valid_document():
         (doc(FM.replace("2026-01-01", "2026-02-30")), "not a valid date"),
         (doc(FM.replace("version: 1\n", "version: 1\neffective_to: 2025-12-31\n")), "effective_to is before"),
         (doc(body="short"), "document body is empty"),
+        (doc(FM.replace("version: 1\n", "version: 1\ninitial_waiting_days: 30\n")), "only allowed on a POLICY_WORDING"),
+        (doc(FM.replace("doc_type: FAQ", WORDING + "\ninitial_waiting_days: 30d")), "whole number of days"),
+        (doc(FM.replace("doc_type: FAQ", WORDING + "\ninitial_waiting_days: 9999")), "whole number of days"),
     ],
 )
 def test_parse_rejects_invalid_documents(text, problem):
@@ -75,6 +80,13 @@ def test_parse_rejects_invalid_documents(text, problem):
         parse_text(text, "bad.md")
     assert any(problem in p for p in exc.value.problems), exc.value.problems
     assert exc.value.source == "bad.md"
+
+
+def test_parse_waiting_days_on_a_product_wording():
+    """FR-AI-13: a product's policy wording may state its illness waiting period; other documents keep their hash."""
+    wording = FM.replace("doc_type: FAQ", WORDING + "\ninitial_waiting_days: 30")
+    assert parse_text(doc(wording), "w.md").meta["initial_waiting_days"] == 30
+    assert "initial_waiting_days" not in parse_text(doc(), "faq.md").meta
 
 
 def test_parse_flags_instruction_like_text_and_strips_control_chars():

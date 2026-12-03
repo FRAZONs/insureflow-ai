@@ -25,6 +25,7 @@ MAX_FINDING_CHARS = 500
 MAX_SUMMARY_CHARS = 800
 MAX_FIGURES = 20
 MAX_MISSING = 8
+CAUSES = ("ACCIDENT", "ILLNESS", "UNKNOWN")
 
 _PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
 _UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
@@ -44,6 +45,8 @@ class ValidatedReview:
     extracted_figures: list[dict[str, Any]] = field(default_factory=list)
     missing_documents: list[str] = field(default_factory=list)
     guard_notes: list[str] = field(default_factory=list)
+    cause: str = "UNKNOWN"
+    cause_evidence: list[str] = field(default_factory=list)
 
 
 def clean_text(value: Any, limit: int) -> str:
@@ -135,6 +138,20 @@ def validate_review(
                 notes.append("The suggested amount was above the claimed amount or remaining sum insured; capped.")
                 suggested = cap
 
+    # The cause drives the waiting-period rule. ACCIDENT must be shown by a document: the customer's own
+    # description alone cannot lift an illness waiting period. ILLNESS may also rest on the description.
+    cause = str(data.get("cause") or "").upper()
+    cause_evidence = sorted({str(e) for e in (data.get("cause_evidence") or []) if str(e) in evidence_ids})
+    has_document = any(e in document_ids for e in cause_evidence)
+    if (
+        cause not in CAUSES
+        or (cause == "ACCIDENT" and not has_document)
+        or (cause == "ILLNESS" and not (has_document or "CLAIM" in cause_evidence))
+    ):
+        if cause in ("ACCIDENT", "ILLNESS"):
+            notes.append(f"The cause {cause} was not backed by a document, so it is treated as UNKNOWN.")
+        cause, cause_evidence = "UNKNOWN", []
+
     missing = [clean_text(m, 120) for m in (data.get("missing_documents") or []) if isinstance(m, str) and m.strip()]
     return ValidatedReview(
         recommendation=recommendation,
@@ -145,4 +162,6 @@ def validate_review(
         extracted_figures=figures,
         missing_documents=missing[:MAX_MISSING],
         guard_notes=notes,
+        cause=cause,
+        cause_evidence=cause_evidence,
     )

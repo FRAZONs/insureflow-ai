@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 PASS, FAIL, WARN, INFO = "PASS", "FAIL", "WARN", "INFO"
@@ -11,7 +12,37 @@ def _check(check_id: str, label: str, status: str, detail: str, *, blocking: boo
     return {"id": check_id, "label": label, "status": status, "detail": detail, "blocking": blocking}
 
 
-def rule_checks(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+def waiting_period_check(bundle: dict[str, Any], waiting: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Day of the policy on which the incident happened, against the wording's illness waiting period.
+
+    Inside the window this is only a WARN here: whether it blocks depends on the cause (illness or accident), which
+    only the documents show. ``engine.review`` settles it after reading the model's ``cause``.
+    """
+    policy = bundle.get("policy") or {}
+    if not waiting or not policy.get("start_date"):
+        return None
+    try:
+        day = (date.fromisoformat(bundle["claim"]["incident_date"]) - date.fromisoformat(policy["start_date"])).days
+    except (KeyError, TypeError, ValueError):
+        return None
+    days = int(waiting["days"])
+    if 0 <= day < days:
+        return _check(
+            "WAITING_PERIOD",
+            "Initial waiting period",
+            WARN,
+            f"Incident on day {day} of the policy, inside the {days}-day waiting period for illness "
+            f"({waiting['source']}). Accidents are covered from day one.",
+        )
+    return _check(
+        "WAITING_PERIOD",
+        "Initial waiting period",
+        PASS,
+        f"Incident on day {day} of the policy; the {days}-day illness waiting period has passed ({waiting['source']}).",
+    )
+
+
+def rule_checks(bundle: dict[str, Any], waiting: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Checks from claims-service's own eligibility result plus the document list.
 
     A blocking FAIL means the claim cannot be accepted whatever the documents say (no policy, incident outside the
@@ -52,6 +83,11 @@ def rule_checks(bundle: dict[str, Any]) -> list[dict[str, Any]]:
                 blocking=bool(amount_issues),
             )
         )
+
+        if not date_issues:
+            waiting_check = waiting_period_check(bundle, waiting)
+            if waiting_check is not None:
+                checks.append(waiting_check)
 
     documents = bundle.get("documents") or []
     checks.append(

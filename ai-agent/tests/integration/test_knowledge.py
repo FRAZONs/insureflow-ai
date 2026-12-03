@@ -387,3 +387,40 @@ def test_cli_ingest_list_withdraw(app, kb):
     assert runner.invoke(args=["knowledge", "withdraw", "test-waiting"]).exit_code == 0
     assert "[WITHDRAWN]" in runner.invoke(args=["knowledge", "list"]).output
     assert runner.invoke(args=["knowledge", "withdraw", "nope"]).exit_code == 1
+
+
+def test_waiting_terms_come_from_the_wording_in_force_at_policy_start(app, tmp_path: Path):
+    """FR-AI-13: the claim review reads the illness waiting period from the approved wording's metadata."""
+    from review.service import waiting_terms
+
+    def wording(name: str, version: str, start: str, end: str | None, days: int) -> None:
+        body = "# Cover\n\nFictional wording for tests only.\n"
+        path = write(
+            tmp_path,
+            name,
+            key="p1-wording",
+            body=body,
+            version=version,
+            start=start,
+            end=end,
+            doc_type="POLICY_WORDING",
+        )
+        text = path.read_text(encoding="utf-8")
+        extra = f"product_code: P1\ninitial_waiting_days: {days}\ncategory:"
+        path.write_text(text.replace("category:", extra), encoding="utf-8")
+
+    with app.app_context():
+        wording("old.md", "1", "2025-01-01", "2025-12-31", 45)
+        wording("new.md", "2", "2026-01-01", None, 30)
+        report = ingest_paths([tmp_path], None)
+        assert not report.failed, report.outcomes
+
+        def terms(start: str, code: str = "P1"):
+            return waiting_terms({"policy": {"product_code": code, "start_date": start}})
+
+        assert terms("2026-03-01") == {"days": 30, "source": "p1-wording title v2"}
+        assert terms("2025-06-01") == {"days": 45, "source": "p1-wording title v1"}
+        assert terms("2024-06-01") is None and terms("2026-03-01", "P2") is None
+        assert waiting_terms({"policy": None}) is None
+        withdraw("p1-wording", "2")
+        assert terms("2026-03-01") is None

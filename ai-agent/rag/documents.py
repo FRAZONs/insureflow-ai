@@ -8,6 +8,7 @@ A document is a UTF-8 ``.md`` or ``.txt`` file that starts with a front-matter b
     doc_type: BROCHURE            # BROCHURE | POLICY_WORDING | FAQ | UNDERWRITING_GUIDE
     category: HEALTH              # LIFE | HEALTH | MOTOR | TRAVEL | GENERAL
     product_code: HEALTH_SILVER   # optional
+    initial_waiting_days: 30      # optional, POLICY_WORDING with a product_code only: illness waiting period
     version: 2026.1
     effective_from: 2026-01-01
     effective_to: 2026-12-31      # optional
@@ -42,7 +43,8 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MIN_BODY_CHARS = 20
 
 REQUIRED = ("doc_key", "title", "doc_type", "category", "version", "effective_from", "access_scope", "approved_by")
-OPTIONAL = ("product_code", "effective_to")
+OPTIONAL = ("product_code", "effective_to", "initial_waiting_days")
+MAX_WAITING_DAYS = 3650
 
 _DOC_KEY = re.compile(r"^[a-z0-9][a-z0-9._-]{1,79}$")
 _VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
@@ -169,6 +171,16 @@ def validate_meta(raw: dict[str, str]) -> tuple[dict[str, Any], list[str]]:
     )
     if meta.get("effective_from") and meta.get("effective_to") and meta["effective_to"] < meta["effective_from"]:
         problems.append("effective_to is before effective_from")
+    if raw.get("initial_waiting_days"):
+        # Read by the claim review's waiting-period rule (FR-AI-13). Only set when present, so documents without it
+        # keep their content hash (versions are immutable).
+        value = raw["initial_waiting_days"]
+        if not value.isdigit() or int(value) > MAX_WAITING_DAYS:
+            problems.append(f"initial_waiting_days must be a whole number of days from 0 to {MAX_WAITING_DAYS}")
+        elif raw.get("doc_type") != "POLICY_WORDING" or not raw.get("product_code"):
+            problems.append("initial_waiting_days is only allowed on a POLICY_WORDING with a product_code")
+        else:
+            meta["initial_waiting_days"] = int(value)
     return meta, problems
 
 

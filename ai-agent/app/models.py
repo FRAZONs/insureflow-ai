@@ -117,6 +117,8 @@ class KnowledgeDocument(db.Model):
     source: Mapped[str] = mapped_column(String(300))
     approved_by: Mapped[str] = mapped_column(String(120))
     content_sha256: Mapped[str] = mapped_column(String(64))
+    # Illness waiting period from the wording's front matter (POLICY_WORDING only); read by the claim review rule.
+    initial_waiting_days: Mapped[int | None] = mapped_column(Integer)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

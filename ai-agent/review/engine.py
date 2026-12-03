@@ -15,7 +15,7 @@ from harness.guard import collect_numbers
 from providers.base import Provider
 
 from . import ACCEPT, INSUFFICIENT, REJECT
-from .rules import blocking_failures, has_documents, rule_checks
+from .rules import FAIL, PASS, WARN, blocking_failures, has_documents, rule_checks
 from .validation import clean_text, validate_review
 
 FIXED_EVIDENCE = ("CLAIM", "POLICY", "RULES", "HISTORY")
@@ -32,6 +32,9 @@ Return ONLY a JSON object with these keys:
   "evidence": list of evidence ids}
 - "extracted_figures": list of {"document": "DOC-n", "label": what the figure is, "amount_rupees": number}
 - "missing_documents": list of documents that would be needed to decide
+- "cause": what led to the claim, read from the documents: "ACCIDENT" (a sudden external injury event such as a
+  road accident or a fall), "ILLNESS" (a disease or medical condition, including infections), or "UNKNOWN"
+- "cause_evidence": the evidence ids that show the cause (a document, not only the customer's description)
 
 How to review:
 1. Check that each document belongs to this claim: the incident, the dates, the claim type and the amounts.
@@ -132,10 +135,14 @@ def review(
     docs: list[LoadedDocument],
     passages: list[Any],
     provider: Provider | None,
+    waiting: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Return ``ClaimReview`` column values. Raises ProviderError / InvalidModelOutput for the caller to retry."""
-    checks = rule_checks(bundle)
-    blocking = blocking_failures(checks)
+    """Return ``ClaimReview`` column values. Raises ProviderError / InvalidModelOutput for the caller to retry.
+
+    ``waiting`` is the illness waiting period from the policy wording in force at the policy start
+    (``{"days": 30, "source": "Health Silver policy wording v2026.2"}``), or None when the wording has none.
+    """
+    checks = rule_checks(bundle, waiting)
     read = [d for d in docs if d.data is not None]
     claimed = int(bundle["claim"]["claimed_amount"]["amount"])
     policy = bundle.get("policy") or {}
@@ -171,6 +178,7 @@ def review(
             "missing_documents": result.missing_documents,
             "guard_notes": result.guard_notes,
         }
+        cause, cause_evidence = result.cause, result.cause_evidence
     else:
         if not has_documents(checks):
             why = "No supporting documents have been uploaded yet."
@@ -189,6 +197,10 @@ def review(
             "missing_documents": [],
             "guard_notes": [],
         }
+        cause, cause_evidence = "UNKNOWN", []
+
+    _apply_waiting_period(out, checks, cause, cause_evidence)
+    blocking = blocking_failures(checks)
 
     # Deterministic rules win over the model: a claim outside its cover can never be advised as ACCEPT.
     if blocking:
@@ -205,3 +217,28 @@ def review(
     elif out["recommendation"] == ACCEPT and out["suggested_amount"] is None:
         out["guard_notes"] = [*out["guard_notes"], "No valid suggested amount was given; the admin sets the amount."]
     return out
+
+
+def _apply_waiting_period(out: dict[str, Any], checks: list[dict[str, Any]], cause: str, evidence: list[str]) -> None:
+    """Settle an incident inside the illness waiting period with the cause the documents show.
+
+    ILLNESS: the waiting-period check fails and blocks (REJECT). ACCIDENT (shown by a document): it passes.
+    UNKNOWN: it stays a warning, and the claim cannot be advised as ACCEPT.
+    """
+    check = next((c for c in checks if c["id"] == "WAITING_PERIOD" and c["status"] == WARN), None)
+    if check is None:
+        return
+    cited = f" [{', '.join(evidence)}]" if evidence else ""
+    if cause == "ILLNESS":
+        check.update(status=FAIL, blocking=True, detail=f"{check['detail']} The documents show an illness{cited}.")
+    elif cause == "ACCIDENT":
+        check.update(status=PASS, detail=f"{check['detail']} The documents show an accident{cited}.")
+    else:
+        check["detail"] = f"{check['detail']} Whether this was an illness or an accident is not established."
+        if out["recommendation"] == ACCEPT:
+            out["recommendation"] = INSUFFICIENT
+            out["suggested_amount"] = None
+            out["guard_notes"] = [
+                *out["guard_notes"],
+                "ACCEPT needs the cause established: the incident is inside the illness waiting period.",
+            ]
