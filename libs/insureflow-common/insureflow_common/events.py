@@ -121,6 +121,32 @@ def relay_pending(session, outbox_model, publisher, batch_size: int = 100) -> in
     return sent
 
 
+def declare_consumer_topology(channel, exchange: str, queue: str, routing_keys: Iterable[str]) -> None:
+    """Declare (idempotently) a consumer queue and its own dead-letter queue.
+
+    Each service queue dead-letters to the shared fanout ``<exchange>.dlx`` (queue arguments are immutable in
+    RabbitMQ, so that stays as it was). The fanout forwards to the headers exchange ``<exchange>.dlx.by-queue``,
+    where ``<queue>.dlq`` is bound on the ``x-first-death-queue`` header that RabbitMQ sets when it dead-letters a
+    message. Every dead letter therefore lands only in the DLQ of the queue it failed in. Older brokers had each
+    DLQ bound directly to the fanout (one copy per DLQ); that binding is removed here, so they migrate on start.
+    """
+    dlx = f"{exchange}.dlx"
+    by_queue = f"{exchange}.dlx.by-queue"
+    dlq = f"{queue}.dlq"
+    channel.exchange_declare(exchange, exchange_type="topic", durable=True)
+    channel.exchange_declare(dlx, exchange_type="fanout", durable=True)
+    channel.exchange_declare(by_queue, exchange_type="headers", durable=True)
+    channel.exchange_bind(destination=by_queue, source=dlx)
+    channel.queue_declare(dlq, durable=True)
+    # "all-with-x" (RabbitMQ 3.10+): with plain "all" a headers exchange ignores x- arguments, so the binding
+    # would match every message and each DLQ would again receive every dead letter.
+    channel.queue_bind(dlq, by_queue, arguments={"x-match": "all-with-x", "x-first-death-queue": queue})
+    channel.queue_unbind(dlq, dlx, routing_key=dlq)  # pre-0.3.0 fanout binding; a no-op when absent
+    channel.queue_declare(queue, durable=True, arguments={"x-dead-letter-exchange": dlx})
+    for key in routing_keys:
+        channel.queue_bind(queue, exchange, routing_key=key)
+
+
 def run_consumer(
     url: str,
     exchange: str,
@@ -135,14 +161,7 @@ def run_consumer(
         try:
             connection = pika.BlockingConnection(pika.URLParameters(url))
             channel = connection.channel()
-            channel.exchange_declare(exchange, exchange_type="topic", durable=True)
-            dlx = f"{exchange}.dlx"
-            channel.exchange_declare(dlx, exchange_type="fanout", durable=True)
-            channel.queue_declare(f"{queue}.dlq", durable=True)
-            channel.queue_bind(f"{queue}.dlq", dlx)
-            channel.queue_declare(queue, durable=True, arguments={"x-dead-letter-exchange": dlx})
-            for key in routing_keys:
-                channel.queue_bind(queue, exchange, routing_key=key)
+            declare_consumer_topology(channel, exchange, queue, routing_keys)
             channel.basic_qos(prefetch_count=10)
 
             def _on_message(ch, method, properties, body):

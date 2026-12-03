@@ -208,7 +208,7 @@ Only these sync dependencies exist. Each has a timeout, retry policy, breaker an
 
 ### 4.2 Asynchronous (RabbitMQ, from milestone M5)
 
-Exchange `insureflow.events` (topic, durable). Each consumer has its own durable queue plus a dead-letter queue (`<queue>.dlq`) after 5 failed deliveries.
+Exchange `insureflow.events` (topic, durable). Each consumer has its own durable queue plus a dead-letter queue (`<queue>.dlq`) after 5 failed deliveries. Queues dead-letter to the fanout `insureflow.events.dlx`, which forwards to the headers exchange `insureflow.events.dlx.by-queue`; each DLQ is bound there on `x-first-death-queue` (`x-match: all-with-x`), so a dead letter lands only in the DLQ of the queue it failed in (`insureflow-common` 0.3.0).
 
 | Event (routing key) | Producer | Consumers | Effect |
 |---|---|---|---|

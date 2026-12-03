@@ -4,7 +4,7 @@ Services depend on a pinned version of this package; changes here are cross-cutt
 and follow the change-control rules in skill.md §15.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 ROLE_CLIENT = "CLIENT"
 ROLE_AGENT = "AGENT"

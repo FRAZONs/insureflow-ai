@@ -40,7 +40,7 @@ A message failed 5 times. The business effect it carries (for example a policy a
    docker compose exec rabbitmq rabbitmqadmin -u "$RABBITMQ_USER" -p "$RABBITMQ_PASSWORD" \
      get queue=<service>.events.dlq count=5 ackmode=reject_requeue_true
    ```
-   Note `event_type`, `event_id` and the `x-death` header. **The original queue is the `queue` field inside `x-death`.** All DLQs are bound to the same fanout dead-letter exchange, so the same message appears in every `*.dlq` queue; only the one named in `x-death` matters.
+   Note `event_type`, `event_id` and the `x-first-death-queue` header, which names the queue it failed in (always the queue this DLQ belongs to).
 2. **Find why it failed:** `docker compose logs <worker> | grep <event_id>` (the traceback is logged with each attempt).
 3. **Fix the cause** (a bug fix release, a missing record, a dependency outage that has ended).
 4. **Replay it** to the original queue, through the default exchange with the queue name as routing key. Consumers are idempotent, so a replay of an event that did partly succeed is safe:
@@ -49,7 +49,7 @@ A message failed 5 times. The business effect it carries (for example a policy a
      publish exchange=amq.default routing_key=<original queue> properties='{"content_type":"application/json","delivery_mode":2}' \
      payload='<the message body, unchanged>'
    ```
-5. **Purge the copies** once the replay succeeded: `rabbitmqadmin … purge queue=<each>.events.dlq`.
+5. **Remove it from the DLQ** once the replay succeeded: `rabbitmqadmin … get queue=<service>.events.dlq count=1 ackmode=ack_requeue_false` (or `purge queue name=<service>.events.dlq` if every message in it was replayed).
 6. Confirm the business effect through the API or the admin UI (for example the policy is now `ACTIVE`).
 
 Never edit the payload to make it pass: if the event itself is wrong, fix the producer and correct the data through the owning service.
