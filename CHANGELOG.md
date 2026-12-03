@@ -59,6 +59,22 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Gate results
 
+### M10: CI/CD + security (GitHub Actions, 2026-12-03)
+
+Run: https://github.com/FRAZONs/insureflow-ai/actions/runs/47039549490 (commit `7fdfea4` on `main`, attempt 2): **success, 12 of 12 jobs**.
+
+- gitleaks (full history): passed.
+- validate: harness on Python 3.13 / Node 22 with a Postgres 16 service container, every check passed except k8s (skipped, M9 not built).
+- images ×8: built, Trivy (fixable HIGH/CRITICAL) passed, pushed `sha-7fdfea4deeaa` and `main` to GHCR.
+- dependencies: Snyk *skipped: SNYK_TOKEN not configured*.
+- e2e: full compose stack, `scripts/smoke.py` passed all 16 steps (register → KYC → quote → pay → ACTIVE → claim → SETTLED, plus the demo-mode assistant with confirmation and replay refusal), and the k6 load smoke met its thresholds (p95 < 800 ms, errors < 1%, checks > 99%).
+
+The first runs failed on the `compose` check (no `.env` on the runner); fixed in `7fdfea4`. This also closes the M0 criterion "CI green on first push".
+
+### M11: Production readiness (local, 2026-12-03)
+
+Restore drill and live restore passed; output recorded in docs/runbooks/backup-restore.md. Monitoring stack verified: 11/11 Prometheus targets up, 8 alert rules loaded, `ServiceDown` reached Alertmanager 150 s after stopping quote-service. DEPLOYMENT.md written; not yet walked through on a real server.
+
 ### M0: Foundations (run 2026-12-01, local Windows host)
 
 ```
