@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -90,12 +91,13 @@ class Check:
 # --------------------------------------------------------------------------- helpers
 
 
-def run(cmd: list[str], cwd: Path = ROOT, timeout: int = 900) -> tuple[int, str]:
+def run(cmd: list[str], cwd: Path = ROOT, timeout: int = 900, env: dict[str, str] | None = None) -> tuple[int, str]:
     """Run a command, returning (exit_code, combined_output)."""
     try:
         proc = subprocess.run(  # noqa: S603 - fixed argv lists built by this script, never shell
             cmd,
             cwd=cwd,
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -306,8 +308,24 @@ def check_compose() -> tuple[str, str, str]:
         return SKIP, "docker-compose.yml not created yet (M1)", ""
     if not shutil.which("docker"):
         return SKIP, "docker not installed", ""
-    code, out = run(["docker", "compose", "config", "--quiet"])
-    return (PASS if code == 0 else FAIL), "docker compose config", out
+    # CI and fresh clones have no .env (git-ignored): check against the .env.example placeholders and a dummy
+    # JWT key, so the check validates the files themselves, not the presence of local secrets.
+    env, env_args, source = None, [], ".env"
+    if not (ROOT / ".env").is_file():
+        env = {**os.environ, "JWT_PRIVATE_KEY": "validate-placeholder", "GRAFANA_ADMIN_PASSWORD": "change-me"}
+        env_args, source = ["--env-file", ".env.example"], ".env.example"
+    stacks = [["docker-compose.yml"], ["docker-compose.yml", "docker-compose.prod.yml"]]
+    stacks.append(["docker-compose.yml", "docker-compose.monitoring.yml"])
+    outputs = []
+    for files in stacks:
+        if not all((ROOT / f).is_file() for f in files):
+            continue
+        cmd = ["docker", "compose", *env_args, *(a for f in files for a in ("-f", f)), "config", "--quiet"]
+        code, out = run(cmd, env=env)
+        outputs.append(f"$ {' '.join(cmd)}\n{out}")
+        if code:
+            return FAIL, f"docker compose config failed for {' + '.join(files)}", "\n".join(outputs)
+    return PASS, f"docker compose config: base, prod and monitoring stacks ({source})", "\n".join(outputs)
 
 
 def check_frontend() -> tuple[str, str, str]:

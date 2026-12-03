@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- Validation harness `compose` check: without a `.env` (CI, fresh clones) it validates against `.env.example` and a placeholder JWT key instead of failing, and it now checks the base, prod and monitoring stacks.
 - ai-agent output guard: currency figures written with a unit inside tool text (for example "₹50 lakh" in a knowledge excerpt) now ground the same figure in the answer. Before, only the bare number (50) was collected, so correct quotes from documents were removed. Figures absent from the tool results are still removed (FR-AI-06).
 - **ADR-20: Azure AI Foundry and Azure Blob Storage.** The assistant's live LLM is gpt-5-nano deployed in Azure AI Foundry (`LLM_PROVIDER=azure_foundry`, `/openai/v1` route, HTTPS only). Semantic RAG uses a Foundry embedding deployment (`RAG_EMBEDDING_PROVIDER=azure_foundry`). The Anthropic provider, the `anthropic` SDK and `ANTHROPIC_API_KEY`/`LLM_MODEL` are removed, and `AZURE_OPENAI_*` is renamed `AZURE_FOUNDRY_*` (FR-AI-09).
 - `insureflow-common` 0.2.0: `AzureBlobStorage` creates its private container on first use, maps missing blobs to `FileNotFoundError` (404) and Azure failures to `DependencyUnavailable` (503), and supports managed identity via `AZURE_STORAGE_ACCOUNT_URL`. `STORAGE_BACKEND=azure_blob` without credentials fails fast at startup. The `azure` extra adds `azure-identity` (FR-CUS-04, FR-CLM-06).
