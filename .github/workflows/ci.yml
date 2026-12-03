@@ -65,7 +65,7 @@ jobs:
             requirements-dev.txt
             services/*/requirements*.txt
             ai-agent/requirements*.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -151,7 +151,7 @@ jobs:
         if: env.SNYK_TOKEN != ''
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         if: env.SNYK_TOKEN != ''
         with:
           node-version: ${{ env.NODE_VERSION }}
