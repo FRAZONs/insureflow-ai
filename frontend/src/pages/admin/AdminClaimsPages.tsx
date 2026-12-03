@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { claimsApi } from '../../api/endpoints';
 import type { Claim, ClaimStatus } from '../../api/types';
+import { ClaimReviewPanel } from '../../components/ClaimReviewPanel';
 import { ClaimTimeline } from '../../components/ClaimTimeline';
 import { Button, Card, DescriptionList, Field, Notice, PageHeader, Pager, StatusBadge } from '../../components/ui';
 import { ErrorMessage, QueryState } from '../../components/ui/QueryState';
@@ -93,6 +94,9 @@ export function AdminClaimDetailPage() {
             </Card>
             <Card title="Status history">
               <ClaimTimeline claim={c} />
+            </Card>
+            <Card title="AI review (advisory)" className="xl:col-span-2">
+              <ClaimReviewPanel claimId={c.id} />
             </Card>
           </div>
         )}

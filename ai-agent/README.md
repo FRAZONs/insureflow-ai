@@ -2,9 +2,9 @@
 
 The InsureFlow assistant backend: a **model + harness**. A model (live LLM or the built-in demo router) only *proposes* tool calls. A deterministic harness validates, authorizes, asks for confirmation, executes through the API gateway with the **end user's own bearer token** (FR-AI-02), grounds the answer and audits everything.
 
-It owns `agent_db` (role `agent_svc`): `conversations`, `messages`, `pending_actions`, `tool_audit` (append-only, DB trigger), and the knowledge base `knowledge_documents` / `knowledge_chunks` (see *Knowledge retrieval*). It has no access to any domain DB, no SERVICE token and never calls `/internal/*`.
+It owns `agent_db` (role `agent_svc`): `conversations`, `messages`, `pending_actions`, `tool_audit` (append-only, DB trigger), the knowledge base `knowledge_documents` / `knowledge_chunks` (see *Knowledge retrieval*), and the advisory claim reviews `claim_reviews` (append-only) / `claim_review_requests` (see *AI claim review*). It has no access to any domain DB. The chat API has no SERVICE token and never calls `/internal/*`; only the separate `ai-agent-worker` process holds the `ai-agent` service identity, for claim review (ADR-22).
 
-Requirements: FR-AI-01..12, A-09. Design: ARCHITECTURE.md §3.7, §5.6, §8.
+Requirements: FR-AI-01..13, A-09. Design: ARCHITECTURE.md §3.7, §5.6, §8.
 
 ## Layout
 
@@ -14,6 +14,7 @@ app/              Flask glue: config, extensions, models, schemas, store, routes
 harness/          loop, registry, validator, permissions, confirmations, executor, guard, audit, context, ratelimit, actions
 tools/            one module per tool (schema, arg preparation, deterministic card builder)
 rag/              knowledge retrieval: document validation, chunking, ingestion, retriever, `flask knowledge` CLI
+review/           AI claim review: rule checks, model request, output validation, queue, worker, `flask claim-review` CLI
 knowledge/        knowledge documents to ingest; demo/ = synthetic demo set, never for production (knowledge/README.md)
 providers/        Provider interface, DemoProvider (+nlp), AzureFoundryProvider (gpt-5-nano), embeddings (Azure AI Foundry)
 prompts/          system prompt + suggested prompts
@@ -34,6 +35,8 @@ migrations/  tests/{unit,integration}
 | POST | `/api/agent/actions/{action_id}/reject` | 200 `{status: REJECTED}` (single use, owner only) |
 | GET | `/api/agent/audit?tool=&user_id=&page=&per_page=` | ADMIN |
 | GET | `/api/admin/agent/stats` | ADMIN: conversation/message/tool-call counts and confirmation counts |
+| GET | `/api/agent/claim-reviews/{claim_id}` | ADMIN: `{latest, history, pending}`; the advisory review (FR-AI-13) |
+| POST | `/api/agent/claim-reviews/{claim_id}/rerun` | ADMIN: 202, queues a new review now (earlier reviews are kept); audited as `RERUN_REQUESTED` |
 | GET | `/health/live`, `/health/ready`, `/metrics`, `/openapi.json` | base app |
 
 Pre-stream failures (401, 400, 404, 429 with `Retry-After`) are normal JSON error envelopes.
@@ -124,13 +127,25 @@ Re-running ingestion is safe:
 
 Instruction-like text in a document (for example "ignore previous instructions") is reported as a warning for the approver. It is ingested only as untrusted reference text.
 
+## AI claim review (FR-AI-13, ADR-22)
+
+An advisory recommendation for the claims administrator: `ACCEPT`, `REJECT` or `INSUFFICIENT_EVIDENCE`, with findings that cite their evidence. **The admin decides** with `PUT /api/claims/{id}/status`; nothing here can change a claim.
+
+- **Trigger:** `ai-agent-worker` (`flask claim-review worker`) consumes `claim.submitted`, `claim.updated` and `claim.document_uploaded` on `ai-agent.events`. Each event upserts a `claim_review_requests` row due `CLAIM_REVIEW_DEBOUNCE_SECONDS` (30) later, so several uploads give one review. An ADMIN re-run makes it due now. A review that ran while a new document arrived is redone (`generation`).
+- **Inputs:** claims-service's review bundle and document bytes (SERVICE token, `sub=ai-agent`; no customer identity), plus up to 6 approved policy wording passages for the claim's product (STAFF scope). At most 10 documents and 20 MB per review; PDF goes to the model as a `file` part, PNG/JPEG as an `image_url` part. Documents are not stored in `agent_db`.
+- **Rule checks** (`review/rules.py`): policy exists, incident within the coverage period, amount within the remaining sum insured (blocking), policy active today (warning), documents present, claim history (context only).
+- **Validation** (`review/validation.py`): JSON only; findings without a known evidence id (`DOC-n`, `CLAIM`, `POLICY`, `RULES`, `HISTORY`, `KB-...`) are dropped; currency figures must be in the data, the wording or `extracted_figures` tied to a document; no evidence-backed finding means `INSUFFICIENT_EVIDENCE`; the suggested amount is capped at the claimed amount and the remaining sum insured; emails, phone numbers, long numbers, PAN and UUIDs are redacted. A blocking rule failure forces `REJECT`.
+- **Storage and audit:** each run appends a `claim_reviews` row (`COMPLETED` or, after 4 failed attempts, `FAILED` with `error_code`) and a `tool_audit` row (`claim_review`, `REVIEWED` / `REVIEW_FAILED`).
+- **Demo mode:** the documents are not read; the review says so and applies only the rule checks (`mode: rules_only`).
+- **One-off:** `docker compose exec ai-agent-worker flask claim-review run <claim_id>`.
+
 ## Demo mode
 
 `LLM_PROVIDER=demo` (default), or `azure_foundry` with any Foundry setting missing, selects `DemoProvider`: a deterministic regex/keyword router with slot extraction (line, lakh/crore/₹ amounts, term, age, smoker, dates) that drives the **same** tools and harness, with no network. `/api/agent/info` reports `mode: "demo"`. It handles products, quotes (asks for age/smoker when the quote service needs them), comparison, premium explanation, applying for the last quote, policies, payments, profile, claim status, filing a claim (asks for missing slots), and refuses cancel/approve/payment requests.
 
 ## Environment variables
 
-`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`azure_foundry`, default `demo`), `AZURE_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com`; `/openai/v1` is appended, HTTPS only), `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_CHAT_DEPLOYMENT` (e.g. `gpt-5-nano`), `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_foundry`, default `none`), `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. No `SERVICE_CLIENT_*`, no RabbitMQ.
+`DATABASE_URL`, `JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GATEWAY_URL` (default `http://api-gateway`), `LLM_PROVIDER` (`demo`|`azure_foundry`, default `demo`), `AZURE_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com`; `/openai/v1` is appended, HTTPS only), `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_CHAT_DEPLOYMENT` (e.g. `gpt-5-nano`), `AGENT_RATE_PER_MIN` (20), `AGENT_RATE_PER_DAY` (200), `AGENT_CONFIRM_TTL_SECONDS` (300), `AGENT_MAX_TOOL_STEPS` (6), `AGENT_CONVERSATION_TOKEN_BUDGET` (6000), `RAG_EMBEDDING_PROVIDER` (`none`|`azure_foundry`, default `none`), `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT`, `RAG_TOP_K` (4), `RAG_MIN_SIMILARITY` (0.35), `RAG_MAX_CANDIDATES` (5000), `RAG_CHUNK_CHARS` (1200), `RAG_CHUNK_OVERLAP_CHARS` (150), plus shared `APP_ENV`, `LOG_LEVEL`, `HTTP_CONNECT_TIMEOUT` (2), `HTTP_READ_TIMEOUT` (8 here), `ENABLE_API_DOCS`. The chat API has no `SERVICE_CLIENT_*` and no RabbitMQ. `ai-agent-worker` adds `SERVICE_CLIENT_ID=ai-agent`, `SERVICE_CLIENT_SECRET` (from `AI_AGENT_SERVICE_CLIENT_SECRET`), `RABBITMQ_URL`, `CLAIMS_SERVICE_URL` (`http://claims-service:5005`), `CLAIM_REVIEW_DEBOUNCE_SECONDS` (30), `CLAIM_REVIEW_MAX_ATTEMPTS` (4), `CLAIM_REVIEW_POLL_SECONDS` (2).
 
 ## Run and test
 

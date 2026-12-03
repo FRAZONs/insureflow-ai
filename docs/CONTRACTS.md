@@ -62,6 +62,21 @@ Test Postgres: `docker run -d --name insureflow-testdb -e POSTGRES_PASSWORD=post
  "min_entry_age": 18, "max_entry_age": 65, "features": ["str"], "exclusions": ["str"], "is_active": true}
 ```
 
+### Claims (ADR-22: only the `ai-agent` service identity; any other SERVICE token gets 403)
+- `GET /internal/claims/{claim_id}/review-bundle` → 200
+  ```json
+  {"claim": {"id": "uuid", "claim_number": "CLM-2026-000001", "claim_type": "HOSPITALIZATION", "incident_date": "YYYY-MM-DD",
+             "description": "str", "claimed_amount": Money, "status": "SUBMITTED", "submitted_on": "YYYY-MM-DD", "version": 1},
+   "policy": {"product_code": "HEALTH_SILVER", "product_line": "HEALTH", "status": "ACTIVE", "start_date": "YYYY-MM-DD",
+              "end_date": "YYYY-MM-DD", "sum_insured": Money, "remaining_sum_insured": Money} | null,
+   "eligibility_problems": [{"field": "incident_date", "issue": "str"}],
+   "documents": [{"id": "uuid", "document_type": "MEDICAL_BILL", "mime_type": "application/pdf", "size_bytes": 1234, "uploaded_on": "YYYY-MM-DD"}],
+   "previous_claims": {"count": 2, "by_status": {"SETTLED": 1}, "recent": [{"same_policy": true, "claim_type": "str",
+      "incident_date": "YYYY-MM-DD", "status": "str", "claimed_amount": Money, "approved_amount": Money|null, "submitted_on": "YYYY-MM-DD"}]}}
+  ```
+  No customer id, name, contact, KYC data, filenames or storage keys. Eligibility is recomputed against the live policy; 503 when policy-service is unavailable · 404
+- `GET /internal/claims/{claim_id}/documents/{document_id}/content` → 200 raw bytes (`Content-Type` = stored MIME, `Content-Disposition: attachment`) · 404
+
 ### Quote
 - `GET /internal/quotes/{quote_id}` → 200
   ```json
@@ -86,6 +101,9 @@ Test Postgres: `docker run -d --name insureflow-testdb -e POSTGRES_PASSWORD=post
 | `policy.cancelled` / `policy.expired` | policy | `{policy_id, customer_id}` | none (future) |
 | `claim.approved` | claims | `{claim_id, claim_number, policy_id, customer_id, approved_amount: Money}` | `billing-service.events` |
 | `claim.status_changed` | claims | `{claim_id, customer_id, from_status, to_status}` | none (future) |
+| `claim.submitted` | claims | `{claim_id, claim_number, policy_id}` | `ai-agent.events` (ADR-22) |
+| `claim.updated` | claims | `{claim_id, claim_number, changed: ["claimed_amount", "description"]}` | `ai-agent.events` |
+| `claim.document_uploaded` | claims | `{claim_id, document_id, document_type}` | `ai-agent.events` |
 | `payout.succeeded` | billing | `{payout_id, claim_id, amount: Money, paid_at}` | `claims-service.events` |
 
 Each producer/consumer service runs a **worker** process (`flask --app wsgi worker`). It runs the outbox relay and the consumer, using `insureflow_common.events.run_worker`.

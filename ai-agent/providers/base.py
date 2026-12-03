@@ -36,3 +36,12 @@ class Provider:
         self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
     ) -> ProviderResponse:  # pragma: no cover - interface
         raise NotImplementedError
+
+    supports_documents = False
+
+    def complete_json(self, system: str, parts: list[dict[str, Any]]) -> str:  # pragma: no cover - interface
+        """One request with text and document parts; returns the model's JSON object as text (claim review).
+
+        Parts: ``{"type": "text", "text": str}`` or ``{"type": "document", "name": str, "mime": str, "data": bytes}``.
+        """
+        raise NotImplementedError

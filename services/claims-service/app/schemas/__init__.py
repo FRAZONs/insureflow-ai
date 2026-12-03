@@ -158,3 +158,65 @@ class StatsSchema(Schema):
     total_claimed = fields.Nested(MoneyOutSchema)
     total_approved = fields.Nested(MoneyOutSchema)
     approval_rate = fields.Float(allow_none=True)
+
+
+# --------------------------------------------------------------------------- internal: AI review material (ADR-22)
+
+
+class ReviewClaimSchema(Schema):
+    id = fields.String()
+    claim_number = fields.String()
+    claim_type = fields.String()
+    incident_date = fields.String()
+    description = fields.String()
+    claimed_amount = fields.Nested(MoneyOutSchema)
+    status = fields.String()
+    submitted_on = fields.String()
+    version = fields.Integer()
+
+
+class ReviewPolicySchema(Schema):
+    product_code = fields.String(allow_none=True)
+    product_line = fields.String(allow_none=True)
+    status = fields.String()
+    start_date = fields.String(allow_none=True)
+    end_date = fields.String(allow_none=True)
+    sum_insured = fields.Nested(MoneyOutSchema)
+    remaining_sum_insured = fields.Nested(MoneyOutSchema)
+
+
+class ReviewProblemSchema(Schema):
+    field = fields.String()
+    issue = fields.String()
+
+
+class ReviewDocumentSchema(Schema):
+    id = fields.String()
+    document_type = fields.String()
+    mime_type = fields.String()
+    size_bytes = fields.Integer()
+    uploaded_on = fields.String()
+
+
+class ReviewPreviousClaimSchema(Schema):
+    same_policy = fields.Boolean()
+    claim_type = fields.String()
+    incident_date = fields.String()
+    status = fields.String()
+    claimed_amount = fields.Nested(MoneyOutSchema)
+    approved_amount = fields.Nested(MoneyOutSchema, allow_none=True)
+    submitted_on = fields.String()
+
+
+class ReviewPreviousClaimsSchema(Schema):
+    count = fields.Integer()
+    by_status = fields.Dict(keys=fields.String(), values=fields.Integer())
+    recent = fields.List(fields.Nested(ReviewPreviousClaimSchema))
+
+
+class ReviewBundleSchema(Schema):
+    claim = fields.Nested(ReviewClaimSchema)
+    policy = fields.Nested(ReviewPolicySchema, allow_none=True)
+    eligibility_problems = fields.List(fields.Nested(ReviewProblemSchema))
+    documents = fields.List(fields.Nested(ReviewDocumentSchema))
+    previous_claims = fields.Nested(ReviewPreviousClaimsSchema)

@@ -71,9 +71,11 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     from app import models  # noqa: F401  (register models with SQLAlchemy metadata)
     from app.routes import BLUEPRINTS
     from rag.cli import register_cli
+    from review.worker import register_cli as register_review_cli
 
     app.extensions["agent_runtime"] = build_runtime(app.config)
     for blueprint in BLUEPRINTS:
         api.register_blueprint(blueprint)
     register_cli(app)
+    register_review_cli(app)
     return app

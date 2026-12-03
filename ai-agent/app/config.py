@@ -32,6 +32,11 @@ EXTRA: dict[str, Any] = {
     "RAG_MAX_CANDIDATES": 5000,
     "RAG_CHUNK_CHARS": 1200,
     "RAG_CHUNK_OVERLAP_CHARS": 150,
+    # AI claim review (FR-AI-13, ADR-22). Only ai-agent-worker uses these, with its own service identity.
+    "CLAIMS_SERVICE_URL": "http://claims-service:5005",
+    "CLAIM_REVIEW_DEBOUNCE_SECONDS": 30,
+    "CLAIM_REVIEW_MAX_ATTEMPTS": 4,
+    "CLAIM_REVIEW_POLL_SECONDS": 2.0,
 }
 
 

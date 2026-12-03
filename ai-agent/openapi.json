@@ -95,6 +95,191 @@
         },
         "type": "object"
       },
+      "ClaimReview": {
+        "additionalProperties": false,
+        "properties": {
+          "advisory": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "claim_number": {
+            "nullable": true,
+            "type": "string"
+          },
+          "confidence": {
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDocument"
+            },
+            "type": "array"
+          },
+          "error_code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "extracted_figures": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFigure"
+            },
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFinding"
+            },
+            "type": "array"
+          },
+          "guard_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "missing_documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recommendation": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rule_checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRuleCheck"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewSource"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "suggested_amount": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimReviewHistoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "recommendation": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimReviewPending": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "type": "integer"
+          },
+          "due_at": {
+            "type": "string"
+          },
+          "last_error": {
+            "nullable": true,
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimReviewState": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimReviewHistoryItem"
+            },
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/ClaimReview"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/ClaimReviewPending"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ConfirmResponse": {
         "additionalProperties": false,
         "properties": {
@@ -297,6 +482,18 @@
         },
         "type": "object"
       },
+      "Money": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PaginationMetadata": {
         "additionalProperties": false,
         "properties": {
@@ -346,6 +543,104 @@
         "additionalProperties": false,
         "properties": {
           "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "document_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "skipped_reason": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewFigure": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_rupees": {
+            "type": "number"
+          },
+          "document": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewRuleCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewSource": {
+        "additionalProperties": false,
+        "properties": {
+          "citation": {
+            "type": "string"
+          },
+          "section": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
             "type": "string"
           }
         },
@@ -560,6 +855,74 @@
         ]
       }
     },
+    "/api/agent/claim-reviews/{claim_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimReviewState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The latest advisory AI review of a claim, its history, and whether a new review is queued (FR-AI-13).",
+        "tags": [
+          "claim_reviews"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/agent/claim-reviews/{claim_id}/rerun": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimReviewState"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Queue a fresh review now. Earlier reviews are kept, never overwritten (FR-AI-13).",
+        "tags": [
+          "claim_reviews"
+        ]
+      }
+    },
     "/api/agent/conversations": {
       "get": {
         "parameters": [
@@ -754,6 +1117,10 @@
     {
       "description": "Agent statistics",
       "name": "agent_stats"
+    },
+    {
+      "description": "AI claim review",
+      "name": "claim_reviews"
     }
   ]
 }

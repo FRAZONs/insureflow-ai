@@ -7,7 +7,7 @@
 
 How events flow (ADR-08): a service writes the event to its **outbox table** in the same transaction as the change; its worker relays outbox rows to the topic exchange; consumers in other workers handle them idempotently (deduplicated on `event_id`). A consumer retries a failing message 5 times with backoff, then rejects it to the dead-letter queue.
 
-Workers: `policy-worker`, `claims-worker`, `billing-worker`. Commands run in `/opt/insureflow`.
+Workers: `policy-worker`, `claims-worker`, `billing-worker`, and `ai-agent-worker` (AI claim review: it only schedules advisory reviews, so a backlog delays the AI recommendation, never a claim). Commands run in `/opt/insureflow`.
 
 ## RabbitMQDown
 

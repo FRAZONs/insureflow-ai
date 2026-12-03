@@ -507,6 +507,194 @@
         },
         "type": "object"
       },
+      "ReviewBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/ReviewClaim"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDocument"
+            },
+            "type": "array"
+          },
+          "eligibility_problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewProblem"
+            },
+            "type": "array"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewPolicy"
+              }
+            ]
+          },
+          "previous_claims": {
+            "$ref": "#/components/schemas/ReviewPreviousClaims"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_number": {
+            "type": "string"
+          },
+          "claim_type": {
+            "type": "string"
+          },
+          "claimed_amount": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "incident_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submitted_on": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "document_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "uploaded_on": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "end_date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "product_code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "product_line": {
+            "nullable": true,
+            "type": "string"
+          },
+          "remaining_sum_insured": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "start_date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sum_insured": {
+            "$ref": "#/components/schemas/MoneyOut"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewPreviousClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_amount": {
+            "anyOf": [
+              {
+                "nullable": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyOut"
+              }
+            ]
+          },
+          "claim_type": {
+            "type": "string"
+          },
+          "claimed_amount": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "incident_date": {
+            "type": "string"
+          },
+          "same_policy": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submitted_on": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewPreviousClaims": {
+        "additionalProperties": false,
+        "properties": {
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewPreviousClaim"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "issue": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Stats": {
         "additionalProperties": false,
         "properties": {
@@ -1074,6 +1262,76 @@
           "claims"
         ]
       }
+    },
+    "/internal/claims/{claim_id}/documents/{document_id}/content": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The bytes of one claim document for the AI reviewer (FR-AI-13).",
+        "tags": [
+          "claims_internal"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "document_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/internal/claims/{claim_id}/review-bundle": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBundle"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Claim, policy coverage, eligibility, document list and minimized claim history for the AI reviewer (FR-AI-13).",
+        "tags": [
+          "claims_internal"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "claim_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     }
   },
   "security": [
@@ -1089,6 +1347,10 @@
     {
       "description": "Claims admin",
       "name": "claims_admin"
+    },
+    {
+      "description": "Internal (service-only)",
+      "name": "claims_internal"
     }
   ]
 }

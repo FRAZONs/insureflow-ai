@@ -89,7 +89,7 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?run python scripts/gen_keys.py}
       JWKS_URL: ""
       COOKIE_SECURE: "false"   # plain HTTP on localhost only
-      SERVICE_CLIENTS: customer-service=${CUSTOMER_SERVICE_CLIENT_SECRET},policy-service=${POLICY_SERVICE_CLIENT_SECRET},quote-service=${QUOTE_SERVICE_CLIENT_SECRET},claims-service=${CLAIMS_SERVICE_CLIENT_SECRET},billing-service=${BILLING_SERVICE_CLIENT_SECRET}
+      SERVICE_CLIENTS: customer-service=${CUSTOMER_SERVICE_CLIENT_SECRET},policy-service=${POLICY_SERVICE_CLIENT_SECRET},quote-service=${QUOTE_SERVICE_CLIENT_SECRET},claims-service=${CLAIMS_SERVICE_CLIENT_SECRET},billing-service=${BILLING_SERVICE_CLIENT_SECRET},ai-agent=${AI_AGENT_SERVICE_CLIENT_SECRET}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
     command: ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && flask db upgrade --directory migrations && flask create-admin && exec gunicorn --bind 0.0.0.0:5001 --workers 2 --threads 4 --worker-class gthread --timeout 30 wsgi:app"]
@@ -229,6 +229,34 @@ services:
     volumes:
       - ./ai-agent/knowledge:/knowledge:ro
     command: ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && flask db upgrade --directory migrations && exec gunicorn --bind 0.0.0.0:5007 --workers 2 --threads 8 --worker-class gthread --timeout 120 wsgi:app"]
+
+  # AI claim review (FR-AI-13, ADR-22): consumes claim events and writes advisory recommendations to agent_db.
+  # Only this process holds the ai-agent service identity; the chat API (ai-agent) never does.
+  ai-agent-worker:
+    image: ${IMAGE_REGISTRY:-insureflow}/ai-agent:${IMAGE_TAG:-dev}
+    build: { context: ., dockerfile: ai-agent/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      ai-agent: { condition: service_healthy }
+      claims-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+psycopg://agent_svc:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
+      GATEWAY_URL: http://api-gateway
+      SERVICE_CLIENT_ID: ai-agent
+      SERVICE_CLIENT_SECRET: ${AI_AGENT_SERVICE_CLIENT_SECRET}
+      LLM_PROVIDER: ${LLM_PROVIDER:-demo}
+      HTTP_READ_TIMEOUT: ${AGENT_HTTP_READ_TIMEOUT:-45}
+      AZURE_FOUNDRY_ENDPOINT: ${AZURE_FOUNDRY_ENDPOINT:-}
+      AZURE_FOUNDRY_API_KEY: ${AZURE_FOUNDRY_API_KEY:-}
+      AZURE_FOUNDRY_CHAT_DEPLOYMENT: ${AZURE_FOUNDRY_CHAT_DEPLOYMENT:-}
+      RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-none}
+      AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT: ${AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT:-}
+      # Seconds to wait after the last claim event before reviewing, so a burst of uploads gives one review.
+      CLAIM_REVIEW_DEBOUNCE_SECONDS: ${CLAIM_REVIEW_DEBOUNCE_SECONDS:-30}
+    command: ["flask", "claim-review", "worker"]
+    healthcheck: { disable: true }
 
   api-gateway:
     image: ${IMAGE_REGISTRY:-insureflow}/api-gateway:${IMAGE_TAG:-dev}

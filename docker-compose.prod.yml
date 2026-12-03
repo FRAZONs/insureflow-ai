@@ -38,6 +38,7 @@ services:
   billing-service: *prod-app
   billing-worker: *prod-app
   ai-agent: *prod-app
+  ai-agent-worker: *prod-app
   api-gateway:
     <<: *prod
     deploy:

@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added (AI claim review)
+
+- **Advisory AI claim review (FR-AI-13, ADR-22).** When a claim is submitted, edited or gets a document, `ai-agent-worker` reads the claim's documents (PDF and images, sent to gpt-5-nano), the policy coverage, claims-service's eligibility result, a minimized claim history and the product's approved policy wording, and stores `ACCEPT`, `REJECT` or `INSUFFICIENT_EVIDENCE` with evidence-cited findings. Rule failures override the model; unsupported amounts and findings without evidence are removed; output is PII-redacted; reviews are append-only (migration 0003) and audited. ADMIN sees it in an "AI review (advisory)" panel on the claim page and can ask for a new review; the admin's Approve/Reject stays the only decision. Demo mode gives a labelled rule-only review.
+- claims-service: outbox events `claim.submitted`, `claim.updated`, `claim.document_uploaded`, and `GET /internal/claims/{id}/review-bundle` and `.../documents/{doc_id}/content` for the `ai-agent` service identity only (403 for other services).
+- ai-agent: `GET /api/agent/claim-reviews/{claim_id}` and `POST .../rerun` (ADMIN), `flask claim-review worker|run`, `Provider.complete_json` with PDF/image parts (Azure AI Foundry adapter).
+- Compose: `ai-agent-worker` service; identity lists `ai-agent=${AI_AGENT_SERVICE_CLIENT_SECRET}` in `SERVICE_CLIENTS`; `.env.example` gains `AI_AGENT_SERVICE_CLIENT_SECRET` (filled by `gen_keys.py`).
+
 ### Changed
 
 - `insureflow-common` 0.3.0: dead letters go only to the DLQ of the queue they failed in. Before, every `*.dlq` was bound to the shared fanout `insureflow.events.dlx`, so each poison message was copied into all three DLQs. DLQs are now bound through the headers exchange `insureflow.events.dlx.by-queue` on `x-first-death-queue` (`all-with-x`, RabbitMQ 3.10+). Queue arguments are unchanged and the old binding is removed on worker start, so existing brokers migrate without losing messages. Verified on the live stack: one poison message each to policy and claims reached only their own DLQ (ADR-08).

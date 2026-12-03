@@ -88,6 +88,8 @@ Each row is a decision with the reason behind it. Changing one needs a new ADR e
 
 ---
 
+| ADR-22 | **Advisory AI claim review with a narrow ai-agent service identity** (decided 2026-12-03; the user chose automatic review on submission). claims-service writes `claim.submitted`, `claim.updated` and `claim.document_uploaded` to its outbox. A new process, **`ai-agent-worker`** (same image as ai-agent, `flask claim-review worker`), consumes them on `ai-agent.events`, debounces them per claim in `claim_review_requests`, and reads two new claims-service endpoints with the **`ai-agent` SERVICE identity**: `GET /internal/claims/{id}/review-bundle` and `GET /internal/claims/{id}/documents/{doc_id}/content`, which reject every other service. It sends the documents to gpt-5-nano (PDF as `file` parts, images as `image_url` parts), validates the JSON answer, applies rule overrides and appends a `claim_reviews` row (append-only). ADMIN reads it at `GET /api/agent/claim-reviews/{claim_id}` and can queue `POST .../rerun`. The admin still decides through `PUT /api/claims/{id}/status`. | The user asked for an AI that reviews a claim's documents after submission and shows accept or reject, with the final decision left to the admin. Reading other customers' documents cannot use the user's token (ADR-14's delegated authority), so a service identity is needed. It is kept narrow: only the worker process holds the secret (the chat API has none), only two read-only endpoints accept it, the bundle carries no customer identity, and nothing it can call changes a claim. claims-service still owns eligibility and recomputes it for the bundle. The bundle and documents are fetched at review time, so `agent_db` stores the advice and its evidence references, never the documents. | Review on admin request only (user preferred automatic). Run the review inside claims-service (an LLM dependency and prompt logic in a domain service, against ADR-14's single AI component). Give the chat assistant ADMIN tools that read documents (mixes user-delegated chat with a service identity). Let the AI set `UNDER_REVIEW` or decide low-value claims automatically (rejected: the admin must decide). |
+
 ## 3. Service catalogue and API surface
 
 All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authenticated user, `C` = CLIENT (own data), `G` = AGENT (assigned customers), `A` = ADMIN, `S` = SERVICE token only.
@@ -160,6 +162,8 @@ All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authe
 | PUT | `/api/claims/{id}/status` `{status, comment, approved_amount?}` | A |
 | POST | `/api/claims/{id}/documents` | C, G |
 | GET | `/api/claims/customer/{customer_id}` | C (own), G, A |
+| GET | `/internal/claims/{id}/review-bundle` | SERVICE `ai-agent` only (ADR-22) |
+| GET | `/internal/claims/{id}/documents/{doc_id}/content` | SERVICE `ai-agent` only (ADR-22) |
 
 ### 3.6 Billing Service: owns *payments, invoices, refunds, payouts*
 
@@ -181,6 +185,8 @@ All paths are behind the gateway. **Auth** column: `P` = public, `U` = any authe
 | POST | `/api/agent/conversations/{id}/messages` returns an SSE stream | U (own) |
 | POST | `/api/agent/actions/{action_id}/confirm` · `/reject` | U (own) |
 | GET | `/api/agent/audit` | A |
+| GET | `/api/agent/claim-reviews/{claim_id}` (advisory AI review, FR-AI-13) | A |
+| POST | `/api/agent/claim-reviews/{claim_id}/rerun` (queue a new review) | A |
 
 ### 3.8 Every service also exposes
 
@@ -220,6 +226,7 @@ Exchange `insureflow.events` (topic, durable). Each consumer has its own durable
 | `claim.approved` | Claims | Billing | Simulated payout |
 | `payout.succeeded` | Billing | Claims | `APPROVED → SETTLED` |
 | `claim.status_changed` | Claims | (future notifications) | |
+| `claim.submitted` / `claim.updated` / `claim.document_uploaded` | Claims | AI agent worker | Schedules a debounced advisory review (FR-AI-13, ADR-22) |
 | `user.deactivated` | Identity | Customer | Flags the profile |
 
 **Envelope:**
@@ -575,6 +582,8 @@ flowchart LR
 
 ---
 
+**AI claim review (ADR-22, FR-AI-13)**: a second, non-chat use of the model. `ai-agent-worker` reviews a claim about 30 seconds after its last claim event. It fetches the review bundle (claim, policy coverage, claims-service's eligibility problems, document list, minimized history: no customer identity) and the document bytes. It retrieves the product's approved policy wording from the knowledge base (STAFF scope; only that product's wording and product-neutral guidance) and runs **rule checks** first. With a live model, it sends one request with the documents as file and image parts and asks for a JSON recommendation. Every finding must cite `DOC-n`, `CLAIM`, `POLICY`, `RULES`, `HISTORY` or a `KB-` citation. Amounts must appear in the data, the wording or a declared document extraction. A blocking rule failure overrides the model to `REJECT`, and an answer without evidence becomes `INSUFFICIENT_EVIDENCE`. Text is PII-redacted. The result is appended to `claim_reviews` (DB trigger forbids changes) and audited in `tool_audit` (`claim_review`). Failures are retried with backoff, then stored as `FAILED`. Demo mode stores a labelled rule-only review. The admin UI shows the recommendation as advisory next to, not inside, the decision controls.
+
 ## 9. Security architecture
 
 | Layer | Controls |
@@ -584,7 +593,7 @@ flowchart LR
 | Data | Separate DB roles, least-privilege grants, Argon2id passwords, hashed refresh tokens, masked identity numbers, no PAN/CVV, PII redaction in logs |
 | Secrets | `.env` locally (git-ignored). K8s Secrets on Minikube. **Azure Key Vault + Secrets Store CSI Driver + Workload Identity** on AKS. JWT key pair rotation via `kid` in the JWKS. |
 | Supply chain | Pinned dependencies, Snyk (deps), Trivy (images), gitleaks (secrets), Dependabot, minimal non-root images |
-| AI | Delegated auth, role-filtered tools, confirmation gate, arg validation, output grounding, audit, rate and token budgets |
+| AI | Delegated auth, role-filtered tools, confirmation gate, arg validation, output grounding, audit, rate and token budgets. Claim review (ADR-22): only `ai-agent-worker` holds a SERVICE secret, only two read-only claims endpoints accept it, no customer identity in the bundle, evidence-checked and PII-redacted output, ADMIN-only results |
 
 ---
 

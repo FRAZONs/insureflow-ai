@@ -135,6 +135,45 @@ export const agentApi = {
   reject: (actionId: string) => api<{ status: string }>(`/api/agent/actions/${actionId}/reject`, { method: 'POST', body: {} }),
 };
 
+// ---- AI claim review (ADMIN, advisory only; FR-AI-13) ---------------------------------------
+
+export interface ClaimReview {
+  id: string;
+  claim_id: string;
+  claim_number: string | null;
+  status: 'COMPLETED' | 'FAILED';
+  recommendation: 'ACCEPT' | 'REJECT' | 'INSUFFICIENT_EVIDENCE' | null;
+  confidence: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  summary: string | null;
+  suggested_amount: Money | null;
+  findings: { type: 'SUPPORTS' | 'CONTRADICTS' | 'MISSING' | 'CONCERN'; text: string; evidence: string[] }[];
+  rule_checks: { id: string; label: string; status: 'PASS' | 'FAIL' | 'WARN' | 'INFO'; detail: string; blocking: boolean }[];
+  extracted_figures: { document: string; label: string; amount_rupees: number }[];
+  missing_documents: string[];
+  documents: { ref: string; id: string; document_type: string; mime_type: string; read: boolean; skipped_reason: string | null }[];
+  sources: { citation: string; title: string; section: string | null; version: string }[];
+  guard_notes: string[];
+  mode: 'ai' | 'rules_only' | 'none';
+  model: string | null;
+  trigger: string;
+  error_code: string | null;
+  advisory: string;
+  created_at: string;
+}
+
+export interface ClaimReviewState {
+  claim_id: string;
+  latest: ClaimReview | null;
+  history: { id: string; status: string; recommendation: string | null; mode: string; trigger: string; created_at: string }[];
+  pending: { trigger: string; due_at: string; attempts: number; last_error: string | null } | null;
+}
+
+export const claimReviewsApi = {
+  get: (claimId: string) => api<ClaimReviewState>(`/api/agent/claim-reviews/${claimId}`),
+  rerun: (claimId: string) =>
+    api<ClaimReviewState>(`/api/agent/claim-reviews/${claimId}/rerun`, { method: 'POST', body: {} }),
+};
+
 // ---- streaming -------------------------------------------------------------------------------
 
 export interface ToolStatusEvent {

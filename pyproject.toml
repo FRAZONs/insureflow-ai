@@ -19,4 +19,4 @@ ignore = [
 "**/migrations/**" = ["E", "W", "I", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "insureflow_common", "harness", "tools", "providers", "rag"]
+known-first-party = ["app", "insureflow_common", "harness", "tools", "providers", "rag", "review"]

@@ -32,12 +32,15 @@ from ..domain import DomainError, InvalidDecision, InvalidTransition
 from ..domain import claim_state as sm
 from ..domain.eligibility import eligibility_problems, format_claim_number, is_owner, remaining_sum_insured
 from ..extensions import db
-from ..models import CLAIM_NUMBER_SEQ, AuditLog, Claim, ClaimDocument, ClaimHistory, OutboxEvent
+from ..models import CLAIM_NUMBER_SEQ, AuditLog, Claim, ClaimDocument, ClaimHistory, OutboxEvent, money
 
 log = logging.getLogger(__name__)
 
 PRODUCER = "claims-service"
 SYSTEM_ACTOR = "billing-service"
+# The only service identity allowed to read claim review material (ADR-22, FR-AI-13).
+REVIEW_CLIENT_ID = "ai-agent"
+PREVIOUS_CLAIMS_LIMIT = 10
 
 
 # --------------------------------------------------------------------------- helpers
@@ -215,6 +218,13 @@ def submit_claim(principal: Principal, data: dict[str, Any]) -> Claim:
         claim.id,
         details={"claim_number": claim.claim_number, "policy_id": str(claim.policy_id), "amount": claim.claimed_amount},
     )
+    add_event(
+        db.session,
+        OutboxEvent,
+        "claim.submitted",
+        {"claim_id": str(claim.id), "claim_number": claim.claim_number, "policy_id": str(claim.policy_id)},
+        PRODUCER,
+    )
     _commit()
     return claim
 
@@ -283,6 +293,13 @@ def update_claim(principal: Principal, claim_id: uuid.UUID, data: dict[str, Any]
         claim.description = data["description"].strip()
         changes["description"] = True
     record_audit(db.session, AuditLog, "CLAIM_UPDATED", "claim", claim.id, details=changes)
+    add_event(
+        db.session,
+        OutboxEvent,
+        "claim.updated",
+        {"claim_id": str(claim.id), "claim_number": claim.claim_number, "changed": sorted(changes)},
+        PRODUCER,
+    )
     _commit()
     return claim
 
@@ -416,6 +433,14 @@ def add_document(principal: Principal, claim_id: uuid.UUID, file_storage, docume
         claim.id,
         details={"document_type": document_type, "mime_type": mime, "size_bytes": len(data)},
     )
+    db.session.flush()  # assigns document.id for the event
+    add_event(
+        db.session,
+        OutboxEvent,
+        "claim.document_uploaded",
+        {"claim_id": str(claim.id), "document_id": str(document.id), "document_type": document_type},
+        PRODUCER,
+    )
     try:
         db.session.commit()
     except Exception:
@@ -432,6 +457,116 @@ def list_documents(principal: Principal, claim_id: uuid.UUID) -> list[ClaimDocum
             select(ClaimDocument).where(ClaimDocument.claim_id == claim.id).order_by(ClaimDocument.created_at)
         ).scalars()
     )
+
+
+# --------------------------------------------------------------------------- AI review material (ADR-22)
+
+
+def _ensure_review_client(principal: Principal) -> None:
+    """Only the ai-agent service identity may read review material; other services get 403."""
+    if not principal.is_service or principal.sub != REVIEW_CLIENT_ID:
+        raise Forbidden()
+
+
+def _previous_claims(claim: Claim) -> dict[str, Any]:
+    """The customer's other claims, minimized: no descriptions, documents or identifiers beyond the policy link."""
+    others = list(
+        db.session.execute(
+            select(Claim)
+            .where(Claim.customer_id == claim.customer_id, Claim.id != claim.id)
+            .order_by(Claim.created_at.desc())
+        ).scalars()
+    )
+    by_status: dict[str, int] = {}
+    for other in others:
+        by_status[other.status] = by_status.get(other.status, 0) + 1
+    return {
+        "count": len(others),
+        "by_status": by_status,
+        "recent": [
+            {
+                "same_policy": other.policy_id == claim.policy_id,
+                "claim_type": other.claim_type,
+                "incident_date": other.incident_date.isoformat(),
+                "status": other.status,
+                "claimed_amount": other.claimed_money,
+                "approved_amount": other.approved_money,
+                "submitted_on": other.created_at.date().isoformat(),
+            }
+            for other in others[:PREVIOUS_CLAIMS_LIMIT]
+        ],
+    }
+
+
+def review_bundle(principal: Principal, claim_id: uuid.UUID) -> dict[str, Any]:
+    """FR-AI-13: what the AI claim reviewer may see. No customer identity (name, contact, KYC, customer_id).
+
+    Eligibility is recomputed here, by the owner of the rules, against the live policy (fail closed: 503 when the
+    policy service is unavailable, so the reviewer retries rather than reviewing without it).
+    """
+    _ensure_review_client(principal)
+    claim = _load(claim_id)
+    already_approved = approved_total(claim.policy_id, exclude_claim_id=claim.id)
+    policy = policy_client.get_policy(claim.policy_id)
+    policy_view = None
+    problems: list[dict[str, str]] = [{"field": "policy_id", "issue": "policy not found"}]
+    if policy is not None:
+        problems = eligibility_problems(
+            policy,
+            incident_date=claim.incident_date,
+            claimed_amount=claim.claimed_amount,
+            claimed_currency=claim.currency,
+            already_approved=already_approved,
+            today=datetime.now(UTC).date(),
+        )
+        policy_view = {
+            "product_code": policy.product_code,
+            "product_line": policy.product_line,
+            "status": policy.status,
+            "start_date": policy.start_date.isoformat() if policy.start_date else None,
+            "end_date": policy.end_date.isoformat() if policy.end_date else None,
+            "sum_insured": money(policy.sum_insured, policy.currency),
+            "remaining_sum_insured": money(
+                remaining_sum_insured(policy.sum_insured, already_approved), policy.currency
+            ),
+        }
+    return {
+        "claim": {
+            "id": str(claim.id),
+            "claim_number": claim.claim_number,
+            "claim_type": claim.claim_type,
+            "incident_date": claim.incident_date.isoformat(),
+            "description": claim.description,
+            "claimed_amount": claim.claimed_money,
+            "status": claim.status,
+            "submitted_on": claim.created_at.date().isoformat(),
+            "version": claim.version,
+        },
+        "policy": policy_view,
+        "eligibility_problems": problems,
+        "documents": [
+            {
+                "id": str(document.id),
+                "document_type": document.document_type,
+                "mime_type": document.mime_type,
+                "size_bytes": document.size_bytes,
+                "uploaded_on": document.created_at.date().isoformat(),
+            }
+            for document in claim.documents
+        ],
+        "previous_claims": _previous_claims(claim),
+    }
+
+
+def document_content(principal: Principal, claim_id: uuid.UUID, document_id: uuid.UUID) -> tuple[bytes, str]:
+    """FR-AI-13: the bytes of one claim document, for the AI claim reviewer only."""
+    _ensure_review_client(principal)
+    document = db.session.execute(
+        select(ClaimDocument).where(ClaimDocument.id == document_id, ClaimDocument.claim_id == claim_id)
+    ).scalar_one_or_none()
+    if document is None:
+        raise NotFound("Document not found.", code="DOCUMENT_NOT_FOUND")
+    return get_storage(current_app).load(document.storage_key), document.mime_type
 
 
 # --------------------------------------------------------------------------- admin

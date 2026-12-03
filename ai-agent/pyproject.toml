@@ -4,7 +4,7 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [tool.coverage.run]
-source = ["harness", "tools", "rag"]
+source = ["harness", "tools", "rag", "review"]
 
 [tool.coverage.report]
 fail_under = 80

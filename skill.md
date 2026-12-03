@@ -31,7 +31,7 @@ All functional and non-functional requirements live in REQUIREMENTS.md with IDs 
 | quote-service | quotes, pricing rules, underwriting decisions | create policies |
 | claims-service | claims, claim documents, claim history | move money |
 | billing-service | payments, invoices, refunds, payouts, idempotency keys | change policy/claim status directly (it emits events instead) |
-| ai-agent | conversations, pending actions, tool audit, approved knowledge documents (reference only) | hold DB credentials for any domain DB, or call `/internal/*` |
+| ai-agent | conversations, pending actions, tool audit, approved knowledge documents (reference only), advisory claim reviews (FR-AI-13) | hold DB credentials for any domain DB, or call `/internal/*`. The one exception (ADR-22): `ai-agent-worker` reads claims-service's review bundle and document content with the `ai-agent` SERVICE identity. Chat tools never do. |
 | api-gateway | routing, edge security | contain business logic |
 
 **Boundary rules**
@@ -210,6 +210,7 @@ Every service reads (and **fails fast at startup** when a required var is missin
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | gateway |
 | `LOG_LEVEL` | `INFO` | |
 | `LLM_PROVIDER` / `AZURE_FOUNDRY_ENDPOINT` / `AZURE_FOUNDRY_API_KEY` / `AZURE_FOUNDRY_CHAT_DEPLOYMENT` | `demo` | agent only; `azure_foundry` = gpt-5-nano (ADR-20); any missing value means demo mode |
+| `AI_AGENT_SERVICE_CLIENT_SECRET` / `CLAIM_REVIEW_DEBOUNCE_SECONDS` | `change-me` / `30` | `ai-agent-worker` only (ADR-22): its `SERVICE_CLIENT_SECRET` (identity lists it in `SERVICE_CLIENTS`), and the wait after the last claim event before a review |
 | `RAG_EMBEDDING_PROVIDER` / `AZURE_FOUNDRY_EMBEDDING_DEPLOYMENT` / `RAG_*` | `none` | agent only; `none` = full-text knowledge retrieval, `azure_foundry` = semantic (ADR-19, ADR-20) |
 
 Templates live in `.env.example`. Real `.env` files are git-ignored. **Never** commit a real secret, even a "dev" one that resembles a real key format.
@@ -221,7 +222,7 @@ Templates live in `.env.example`. Real `.env` files are git-ignored. **Never** c
 3. Claims used: `sub` (user/customer UUID), `role`, `jti`, `exp`, `iat`. There is no PII in tokens beyond `sub` and `role`.
 4. **Ownership** is checked in the service layer, not the blueprint. A CLIENT accessing another customer's resource gets **404** (not 403) to prevent enumeration. An AGENT is allowed only for assigned customers (checked via customer-service `/internal`, cached 60 s).
 5. `SERVICE` tokens are accepted **only** on `/internal/*`, and user tokens are **rejected** on `/internal/*`.
-6. The AI agent forwards the **user's** bearer token. It never uses a SERVICE token for user-facing tools.
+6. The AI agent forwards the **user's** bearer token. It never uses a SERVICE token for user-facing tools. The only SERVICE token in ai-agent belongs to `ai-agent-worker` (claim review, ADR-22), and claims-service accepts it on its two review endpoints only (`sub == "ai-agent"`).
 
 ## 11. Security rules (non-negotiable)
 

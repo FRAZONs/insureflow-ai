@@ -24,6 +24,7 @@ COPY --chown=app:app ai-agent/tools ./tools
 COPY --chown=app:app ai-agent/providers ./providers
 COPY --chown=app:app ai-agent/prompts ./prompts
 COPY --chown=app:app ai-agent/rag ./rag
+COPY --chown=app:app ai-agent/review ./review
 COPY --chown=app:app ai-agent/migrations ./migrations
 USER app
 EXPOSE 5007

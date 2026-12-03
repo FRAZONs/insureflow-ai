@@ -211,7 +211,8 @@ Mount the password file read-only into the `alertmanager` service (a compose ove
 - Secrets live only in the server's `.env` (mode 600) and in GitHub (`SNYK_TOKEN`). CI never sees production secrets: it builds images and the server pulls them.
 - **Rotate the JWT key:** delete the `JWT_PRIVATE_KEY` line from `.env`, run `gen_keys.py`, `docker compose up -d`. Everyone must sign in again.
 - **Rotate a database password:** change it in Postgres (`ALTER ROLE <svc> PASSWORD '...'`), update `.env`, `docker compose up -d <service>`.
-- **Rotate the Foundry or storage key:** regenerate it in the Azure portal (use the secondary key first so there is no gap), update `.env`, `docker compose up -d ai-agent customer-service claims-service`.
+- **Rotate the Foundry or storage key:** regenerate it in the Azure portal (use the secondary key first so there is no gap), update `.env`, `docker compose up -d ai-agent ai-agent-worker customer-service claims-service`.
+- **Rotate the claim review service secret:** delete the `AI_AGENT_SERVICE_CLIENT_SECRET` line, run `gen_keys.py`, `docker compose up -d identity-service ai-agent-worker`.
 - gitleaks scans the full git history on every push, so a committed secret fails CI. If one is ever committed, rotate it: removing it from history is not enough.
 
 ## 9. Not covered

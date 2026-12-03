@@ -21,6 +21,8 @@ class PolicySnapshot:
     sum_insured: int
     currency: str
     policy_number: str | None = None
+    product_code: str | None = None
+    product_line: str | None = None
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> PolicySnapshot:
@@ -34,6 +36,8 @@ class PolicySnapshot:
             sum_insured=int(sum_insured.get("amount") or 0),
             currency=str(sum_insured.get("currency") or "INR"),
             policy_number=payload.get("policy_number"),
+            product_code=payload.get("product_code"),
+            product_line=payload.get("product_line"),
         )
 
 

@@ -112,6 +112,9 @@ const DOTS: Record<Tone, string> = {
 };
 
 const STATUS_TONE: Record<string, Tone> = {
+  ACCEPT: 'green',
+  REJECT: 'red',
+  INSUFFICIENT_EVIDENCE: 'amber',
   ACTIVE: 'green',
   VERIFIED: 'green',
   SUCCEEDED: 'green',

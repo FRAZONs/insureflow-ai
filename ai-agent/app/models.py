@@ -1,4 +1,5 @@
-"""agent_db models: conversations, messages, pending_actions, tool_audit (append-only), knowledge (RAG)."""
+"""agent_db models: conversations, messages, pending_actions, tool_audit (append-only), knowledge (RAG),
+claim reviews (advisory, append-only) and the claim review work queue."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Computed,
     Date,
     DateTime,
@@ -136,5 +138,58 @@ class KnowledgeChunk(db.Model):
     embedding: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     embedding_model: Mapped[str | None] = mapped_column(String(120))
     tsv: Mapped[Any] = mapped_column(TSVECTOR, Computed(KNOWLEDGE_TSV_EXPR, persisted=True), deferred=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ClaimReview(db.Model):
+    """One advisory AI review of a claim (FR-AI-13). Append-only: a DB trigger forbids UPDATE/DELETE.
+
+    The admin's decision in claims-service is the only decision; this row records what the AI advised and why.
+    """
+
+    __tablename__ = "claim_reviews"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    claim_number: Mapped[str | None] = mapped_column(String(20))
+    claim_version: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))  # COMPLETED | FAILED
+    recommendation: Mapped[str | None] = mapped_column(String(24))  # ACCEPT | REJECT | INSUFFICIENT_EVIDENCE
+    confidence: Mapped[str | None] = mapped_column(String(8))
+    summary: Mapped[str | None] = mapped_column(Text)
+    suggested_amount: Mapped[int | None] = mapped_column(BigInteger)  # paise
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    findings: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    rule_checks: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    extracted_figures: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    missing_documents: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    documents: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    sources: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    guard_notes: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    mode: Mapped[str] = mapped_column(String(16))  # ai | rules_only
+    model: Mapped[str | None] = mapped_column(String(120))
+    trigger: Mapped[str] = mapped_column(String(32))
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClaimReviewRequest(db.Model):
+    """A pending review for a claim. Claim events and admin re-runs upsert it; the review worker drains it.
+
+    ``generation`` increases on every upsert, so a review that ran while a newer document arrived is redone.
+    """
+
+    __tablename__ = "claim_review_requests"
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    trigger: Mapped[str] = mapped_column(String(32))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    generation: Mapped[int] = mapped_column(Integer, default=1)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(48))
+    requested_by: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

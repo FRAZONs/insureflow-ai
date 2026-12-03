@@ -29,6 +29,8 @@ SUBMITTED --admin--> UNDER_REVIEW --admin--> APPROVED --payout.succeeded--> SETT
 | PUT | `/api/claims/{id}/status` | ADMIN | `{status, comment?, approved_amount?: Money}`. See the state machine. |
 | POST | `/api/claims/{id}/documents` | CLIENT (own) | multipart: `file` (PDF/PNG/JPEG by magic bytes, max 5 MB) + optional `document_type` (`MEDICAL_BILL`, `DISCHARGE_SUMMARY`, `PRESCRIPTION`, `POLICE_REPORT`, `PHOTO`, `INVOICE`, `OTHER`). 413/415/400; 422 `DOCUMENT_LIMIT_REACHED` after 10; 409 `CLAIM_CLOSED` on REJECTED/SETTLED claims. Stored under a random key. |
 | GET | `/api/claims/{id}/documents` | CLIENT (own), ADMIN | Metadata only (no storage key). |
+| GET | `/internal/claims/{id}/review-bundle` | SERVICE `ai-agent` only | Claim, policy coverage, recomputed eligibility problems, document metadata, minimized claim history; no customer identity (FR-AI-13, ADR-22). 403 for any other service, 503 when policy-service is down. |
+| GET | `/internal/claims/{id}/documents/{doc_id}/content` | SERVICE `ai-agent` only | Raw document bytes as an attachment, for the AI claim reviewer. |
 | GET | `/api/admin/claims/stats` | ADMIN | `{claims_total, by_status{SUBMITTED,UNDER_REVIEW,APPROVED,REJECTED,SETTLED}, pending_review, total_claimed: Money, total_approved: Money, approval_rate}`. `approval_rate` = (APPROVED+SETTLED) / (APPROVED+SETTLED+REJECTED), or `null` when nothing is decided. |
 | GET | `/api/admin/claims/audit?action=&resource_id=&page=&per_page=` | ADMIN | Page of `audit_log` rows. |
 | GET | `/health/live`, `/health/ready`, `/metrics`, `/openapi.json`, `/docs` | public | `/metrics` and `/health` are blocked at the gateway |
@@ -41,6 +43,9 @@ SUBMITTED --admin--> UNDER_REVIEW --admin--> APPROVED --payout.succeeded--> SETT
 |---|---|---|
 | produces | `claim.approved` | `{claim_id, claim_number, policy_id, customer_id, approved_amount: Money}` |
 | produces | `claim.status_changed` | `{claim_id, customer_id, from_status, to_status}` |
+| produces | `claim.submitted` | `{claim_id, claim_number, policy_id}` (AI claim review, ADR-22) |
+| produces | `claim.updated` | `{claim_id, claim_number, changed}` when the client edits a SUBMITTED claim |
+| produces | `claim.document_uploaded` | `{claim_id, document_id, document_type}` |
 | consumes (`claims-service.events`) | `payout.succeeded` | `APPROVED -> SETTLED`, exactly once per `event_id` via `processed_events`. Unknown or non-APPROVED claims are logged and ignored. |
 
 Worker (outbox relay + consumer): `flask --app wsgi worker` (needs `RABBITMQ_URL`).

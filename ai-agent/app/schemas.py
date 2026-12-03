@@ -108,3 +108,94 @@ class StatsSchema(Schema):
     tool_calls_total = fields.Integer()
     tool_calls_by_tool = fields.Dict(keys=fields.String(), values=fields.Integer())
     confirmations = fields.Dict(keys=fields.String(), values=fields.Integer())
+
+
+# --------------------------------------------------------------------------- AI claim review (FR-AI-13)
+
+
+class MoneySchema(Schema):
+    amount = fields.Integer()
+    currency = fields.String()
+
+
+class ReviewFindingSchema(Schema):
+    type = fields.String()
+    text = fields.String()
+    evidence = fields.List(fields.String())
+
+
+class ReviewRuleCheckSchema(Schema):
+    id = fields.String()
+    label = fields.String()
+    status = fields.String()
+    detail = fields.String()
+    blocking = fields.Boolean()
+
+
+class ReviewFigureSchema(Schema):
+    document = fields.String()
+    label = fields.String()
+    amount_rupees = fields.Float()
+
+
+class ReviewDocumentSchema(Schema):
+    ref = fields.String()
+    id = fields.String()
+    document_type = fields.String()
+    mime_type = fields.String()
+    read = fields.Boolean()
+    skipped_reason = fields.String(allow_none=True)
+
+
+class ReviewSourceSchema(Schema):
+    citation = fields.String()
+    title = fields.String()
+    section = fields.String(allow_none=True)
+    version = fields.String()
+
+
+class ClaimReviewSchema(Schema):
+    id = fields.String()
+    claim_id = fields.String()
+    claim_number = fields.String(allow_none=True)
+    status = fields.String()
+    recommendation = fields.String(allow_none=True)
+    confidence = fields.String(allow_none=True)
+    summary = fields.String(allow_none=True)
+    suggested_amount = fields.Nested(MoneySchema, allow_none=True)
+    findings = fields.List(fields.Nested(ReviewFindingSchema))
+    rule_checks = fields.List(fields.Nested(ReviewRuleCheckSchema))
+    extracted_figures = fields.List(fields.Nested(ReviewFigureSchema))
+    missing_documents = fields.List(fields.String())
+    documents = fields.List(fields.Nested(ReviewDocumentSchema))
+    sources = fields.List(fields.Nested(ReviewSourceSchema))
+    guard_notes = fields.List(fields.String())
+    mode = fields.String()
+    model = fields.String(allow_none=True)
+    trigger = fields.String()
+    error_code = fields.String(allow_none=True)
+    advisory = fields.String()
+    created_at = fields.String()
+
+
+class ClaimReviewHistoryItemSchema(Schema):
+    id = fields.String()
+    status = fields.String()
+    recommendation = fields.String(allow_none=True)
+    mode = fields.String()
+    trigger = fields.String()
+    created_at = fields.String()
+
+
+class ClaimReviewPendingSchema(Schema):
+    trigger = fields.String()
+    due_at = fields.String()
+    attempts = fields.Integer()
+    last_error = fields.String(allow_none=True)
+
+
+class ClaimReviewStateSchema(Schema):
+    claim_id = fields.String()
+    latest = fields.Nested(ClaimReviewSchema, allow_none=True)
+    history = fields.List(fields.Nested(ClaimReviewHistoryItemSchema))
+    pending = fields.Nested(ClaimReviewPendingSchema, allow_none=True)

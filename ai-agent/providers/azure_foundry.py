@@ -7,6 +7,7 @@ SDK is used with no ``api-version``. The SDK is imported lazily: demo mode and t
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any
 from urllib.parse import urlparse
@@ -64,8 +65,26 @@ def to_openai_messages(system: str, messages: list[dict[str, Any]]) -> list[dict
     return out
 
 
+def to_openai_parts(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Neutral review parts -> chat content parts. PDFs go as ``file`` parts, images as ``image_url`` data URIs."""
+    out: list[dict[str, Any]] = []
+    for part in parts:
+        if part["type"] == "text":
+            out.append({"type": "text", "text": part["text"]})
+            continue
+        data_uri = f"data:{part['mime']};base64,{base64.b64encode(part['data']).decode()}"
+        if part["mime"] == "application/pdf":
+            out.append({"type": "file", "file": {"filename": f"{part['name']}.pdf", "file_data": data_uri}})
+        elif part["mime"].startswith("image/"):
+            out.append({"type": "image_url", "image_url": {"url": data_uri}})
+        else:
+            raise ValueError(f"unsupported document type {part['mime']}")
+    return out
+
+
 class AzureFoundryProvider(Provider):
     name = "azure_foundry"
+    supports_documents = True
 
     def __init__(self, endpoint: str, api_key: str, deployment: str, *, client: Any = None):
         foundry_base_url(endpoint)  # fail fast on a non-HTTPS endpoint
@@ -105,3 +124,14 @@ class AzureFoundryProvider(Provider):
         # Reasoning models may return their chain of thought separately (``reasoning_content``); it is
         # deliberately ignored: only the final answer reaches the user and the output guard.
         return ProviderResponse(text=msg.content or "", tool_calls=calls)
+
+    def complete_json(self, system: str, parts: list[dict[str, Any]]) -> str:
+        try:
+            resp = self._get_client().chat.completions.create(
+                model=self.deployment,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": to_openai_parts(parts)}],
+                response_format={"type": "json_object"},
+            )
+            return resp.choices[0].message.content or ""
+        except Exception as exc:
+            raise ProviderError(type(exc).__name__) from exc
