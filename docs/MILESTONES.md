@@ -1,6 +1,6 @@
 # Implementation Milestones
 
-Status: **PROPOSED, awaiting approval**. Each milestone ends with a **verification gate**. The next milestone does not start until the gate's commands have actually been run and their output recorded in CHANGELOG.md.
+Status: **Approved** 2026-12-01; v1.0.0 released from it on 2026-12-03 (see "Status at v1.0.0" below). Each milestone ends with a **verification gate**. The next milestone does not start until the gate's commands have actually been run and their output recorded in CHANGELOG.md.
 
 | # | Milestone | Scope | Verification gate (exit criteria) |
 |---|---|---|---|
@@ -18,6 +18,25 @@ Status: **PROPOSED, awaiting approval**. Each milestone ends with a **verificati
 | **M11** | Production readiness | Monitoring dashboards, alerts, backup/restore procedure (tested restore), environment separation, DEPLOYMENT.md, runbooks | Restore drill output is recorded. DEPLOYMENT.md has been walked through from scratch. |
 
 **M9/M10/M11 scope change (2026-12-02, ADR-21):** M9 (Kubernetes) is skipped by decision. M10 is delivered as GitHub Actions + GitHub Container Registry with a manually approved release workflow, instead of ACR and AKS deploys; Key Vault is deferred with AKS. M11 is delivered on the docker compose deployment: Prometheus/Alertmanager/Grafana, alert runbooks in `docs/runbooks/`, `scripts/backup.py` with a restore drill, and DEPLOYMENT.md.
+
+## Status at v1.0.0 (2026-12-03)
+
+Evidence is the validation harness (`python scripts/validate.py`: 34 passed, 0 failed, 1 skipped for k8s) and CI on `main` (run 47055689213: 12 of 12 jobs, including the e2e smoke test through the gateway and the k6 load smoke). Gate items with no test or recorded run are listed as **open**; they were not verified and are not claimed.
+
+| # | Status | Gate evidence | Open gate items |
+|---|---|---|---|
+| M0 | Done | Harness runs; CI green (run 47039549490) | None |
+| M1 | Built | identity tests, migration round-trip, smoke register/login/refresh/logout through the gateway | schemathesis contract run (not set up); a dedicated cross-DB access-denied test is not recorded |
+| M2 | Built | customer tests (MIME, size, ownership 404) | None known |
+| M3 | Built | policy tests, state machine transitions | Transition coverage figure not recorded |
+| M4 | Built | golden pricing test, degraded and cached peer paths | None known |
+| M5 | Built | duplicate-delivery and idempotent replay tests, smoke quote → ACTIVE | Kill-RabbitMQ (outbox drains after recovery) test |
+| M6 | Built | claims tests, full smoke to SETTLED | None |
+| M7 | Built | Vitest (30 tests), production build | Playwright E2E, axe accessibility check, mobile viewport check |
+| M8 | Built | ai-agent suite (212 tests) incl. injection, cross-customer and replay red-team tests; live gpt-5-nano checks | None |
+| M9 | Skipped | ADR-21 | Not built |
+| M10 | Done (scope per ADR-21) | CI run 47039549490; release workflow behind a required reviewer | Snyk skipped until `SNYK_TOKEN` is set |
+| M11 | Built | Restore drill, alert test (CHANGELOG gate results) | DEPLOYMENT.md walk-through on a real server |
 
 **Ordering rationale:** Identity comes first because every other service depends on token verification. Customer comes next because quote prefill and policy KYC depend on it. Quote precedes Billing because payments need a policy, which needs a quote. RabbitMQ arrives with Billing (M5) because that is the first genuinely asynchronous workflow (payment → activation). The frontend comes after the backend flows exist, so it is never built on mocks. Basic screens can be pulled forward to M2 if you want visual progress earlier.
 

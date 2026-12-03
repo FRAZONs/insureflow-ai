@@ -4,7 +4,7 @@ An insurance management platform: six Flask microservices (identity, customer, p
 
 ![InsureFlow AI system architecture](docs/system-architecture.svg)
 
-> Status: all six services, the gateway, the frontend and the AI assistant are built (M1–M8), with CI/CD and production readiness on docker compose (M10, M11; ADR-21). Kubernetes (M9) is skipped. See [docs/MILESTONES.md](docs/MILESTONES.md).
+> Status: **v1.0.0**. All six services, the gateway, the frontend and the AI assistant (including the advisory AI claim review) are built (M1–M8), with CI/CD and production readiness on docker compose (M10, M11; ADR-21). Kubernetes (M9) is skipped. See [docs/MILESTONES.md](docs/MILESTONES.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Documents
 

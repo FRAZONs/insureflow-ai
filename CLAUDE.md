@@ -20,8 +20,10 @@ This file is loaded automatically at the start of every Claude Code session in t
 
 ## Current state
 
-- Milestone: **M0 (Foundations)**, see docs/MILESTONES.md. Local gate run recorded in CHANGELOG.md (7 passed, 0 failed, 4 skipped); CI is green on GitHub since 2026-12-03 (run 47039549490, recorded in CHANGELOG.md). All six services, the gateway, the frontend and the compose stack were built ahead of schedule and pass the end-to-end smoke test. The AI assistant (ai-agent, M8) is built and works in demo mode. M10 (CI/CD to GHCR with an approved release workflow) and M11 (monitoring, alerts, backup/restore drill, DEPLOYMENT.md, runbooks) are built for a docker compose deployment (ADR-21). Kubernetes (M9) is skipped by decision. Code is on GitHub: `FRAZONs/insureflow-ai`.
-- Approved: REQUIREMENTS.md, ARCHITECTURE.md, skill.md v0.1.0 (2026-12-01)
+- Release: **v1.0.0** (2026-12-03). M0 to M8, M10 and M11 are built; M9 (Kubernetes) is skipped by decision (ADR-21). Status per milestone, and the gate items still open, are in docs/MILESTONES.md ("Status at v1.0.0"). CI is green on `main`; gate results are in CHANGELOG.md.
+- Built: six services, gateway, frontend, compose stack (end-to-end smoke test passes in CI), the AI assistant with knowledge retrieval (live: gpt-5-nano in Azure AI Foundry; demo mode without keys), the advisory AI claim review (FR-AI-13, ADR-22), Azure Blob Storage for documents, CI/CD to GHCR with a release workflow behind a required reviewer on the `production` environment, monitoring and backup/restore (ADR-21). Code is on GitHub: `FRAZONs/insureflow-ai`.
+- New work goes under CHANGELOG.md `[Unreleased]` and ships in the next version.
+- Approved: REQUIREMENTS.md, ARCHITECTURE.md, skill.md v0.1.0 (2026-12-01); they are v1.0.0 with the release, including the approved amendments ADR-19 to ADR-22
 - Resolved defaults: `AGENT` = human agent. ai-agent is a 7th, non-domain component with `agent_db`. `start_policy_application` tool added. LLM provider is gpt-5-nano in Azure AI Foundry behind an adapter (ADR-20; Anthropic removed 2026-12-02), plus demo mode. Snyk and Azure steps are reported as *skipped* until credentials exist.
 
 ## Commands

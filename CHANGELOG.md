@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.0] - 2026-12-03
+
+First release. Six Flask services (identity, customer, policy, quote, claims, billing), the Nginx gateway, the React frontend and the AI assistant (`ai-agent`: model + harness, knowledge retrieval, advisory claim review) on docker compose, with CI/CD to GHCR, monitoring and backup/restore. Kubernetes (M9) is not part of this release (ADR-21). Open milestone gate items (no contract fuzzing, Playwright, axe or broker-outage test yet) are listed in docs/MILESTONES.md under "Status at v1.0.0". Last code commit `aee6568`: CI run 47055689213, 12 of 12 jobs passed.
+
 ### Added (AI claim review)
 
 - **Illness waiting-period rule in the claim review (FR-AI-13).** Policy wordings can state `initial_waiting_days` in their front matter (validated at ingestion: POLICY_WORDING with a product_code, 0 to 3650; migration 0004 adds the column and a check constraint). The review counts the policy day of the incident against the wording in force at policy start, and the model now reports the `cause` with evidence. An illness inside the window is a blocking rule failure (`REJECT`), an accident shown by a document passes, and an unknown cause cannot be `ACCEPT`. The demo Health Silver 2025.2/2026.2 and Health Gold 2026.2 wordings carry 30 days. Verified live with gpt-5-nano: a dengue claim on policy day 0 went from the model's `ACCEPT` to `REJECT`, and an accident claim on day 0 stayed `ACCEPT`.

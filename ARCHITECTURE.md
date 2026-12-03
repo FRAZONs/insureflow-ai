@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | **DRAFT, awaiting approval** |
-| Version | 0.1.0 |
-| Last updated | 2026-12-01 |
+| Status | **Approved** 2026-12-01; amended since by ADR-19 to ADR-22 |
+| Version | 1.0.0 (release v1.0.0) |
+| Last updated | 2026-12-03 |
 | Related | [REQUIREMENTS.md](REQUIREMENTS.md), [skill.md](skill.md), [docs/MILESTONES.md](docs/MILESTONES.md) |
 
 ---

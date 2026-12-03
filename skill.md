@@ -3,7 +3,7 @@
 > **Read this file before modifying any project file.** It is the binding implementation reference for humans and AI agents.
 > If a task seems to need a deviation, **stop and propose it** (with the reason, alternatives and impact). Then record the approved change as an ADR in ARCHITECTURE.md §2. Do not deviate silently.
 
-Version 0.1.0 · Status: **DRAFT, awaiting approval** · Source of truth for *what*: [REQUIREMENTS.md](REQUIREMENTS.md) · for *why*: [ARCHITECTURE.md](ARCHITECTURE.md)
+Version 1.0.0 · Status: **Approved** 2026-12-01, kept in sync with ADR-19 to ADR-22 · Source of truth for *what*: [REQUIREMENTS.md](REQUIREMENTS.md) · for *why*: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 

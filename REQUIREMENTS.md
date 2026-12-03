@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | **DRAFT, awaiting approval** |
-| Version | 0.1.0 |
-| Last updated | 2026-12-01 |
+| Status | **Approved** 2026-12-01; amended since by ADR-19 to ADR-22 |
+| Version | 1.0.0 (release v1.0.0) |
+| Last updated | 2026-12-03 |
 | Owners | Project owner (approver), architecture-agent (maintainer) |
 
 Each requirement has a stable ID (for example `FR-CLM-03`). Tests, PRs and the CHANGELOG refer to these IDs, so a requirement can be traced from spec to code to test.
