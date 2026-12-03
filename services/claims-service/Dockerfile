@@ -1,5 +1,5 @@
 # Build context: repository root (needs libs/insureflow-common).
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY libs/insureflow-common ./insureflow-common
@@ -7,7 +7,7 @@ COPY services/claims-service/requirements.txt .
 # [azure] extra: Azure Blob Storage SDK for STORAGE_BACKEND=azure_blob (ADR-20).
 RUN pip wheel --wheel-dir /wheels -r requirements.txt "./insureflow-common[azure]"
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     FLASK_APP=wsgi.py PORT=5005
 # Security updates for the base image's OS packages (Trivy gate, M10).
