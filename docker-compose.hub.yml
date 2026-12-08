@@ -1,0 +1,18 @@
+# Run the whole app from images on Docker Hub (no local build):
+#   $env:HUB_USER="yourhubname"; $env:IMAGE_TAG="latest"
+#   docker compose -f docker-compose.yml -f docker-compose.hub.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d --no-build
+services:
+  identity-service: { image: "${HUB_USER:?set HUB_USER}/insureflow-identity-service:${IMAGE_TAG:-latest}" }
+  customer-service: { image: "${HUB_USER}/insureflow-customer-service:${IMAGE_TAG:-latest}" }
+  customer-worker:  { image: "${HUB_USER}/insureflow-customer-service:${IMAGE_TAG:-latest}" }
+  policy-service:   { image: "${HUB_USER}/insureflow-policy-service:${IMAGE_TAG:-latest}" }
+  policy-worker:    { image: "${HUB_USER}/insureflow-policy-service:${IMAGE_TAG:-latest}" }
+  quote-service:    { image: "${HUB_USER}/insureflow-quote-service:${IMAGE_TAG:-latest}" }
+  claims-service:   { image: "${HUB_USER}/insureflow-claims-service:${IMAGE_TAG:-latest}" }
+  claims-worker:    { image: "${HUB_USER}/insureflow-claims-service:${IMAGE_TAG:-latest}" }
+  billing-service:  { image: "${HUB_USER}/insureflow-billing-service:${IMAGE_TAG:-latest}" }
+  billing-worker:   { image: "${HUB_USER}/insureflow-billing-service:${IMAGE_TAG:-latest}" }
+  ai-agent:         { image: "${HUB_USER}/insureflow-ai-agent:${IMAGE_TAG:-latest}" }
+  ai-agent-worker:  { image: "${HUB_USER}/insureflow-ai-agent:${IMAGE_TAG:-latest}" }
+  api-gateway:      { image: "${HUB_USER}/insureflow-api-gateway:${IMAGE_TAG:-latest}" }
